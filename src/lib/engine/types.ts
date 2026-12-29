@@ -88,6 +88,8 @@ export interface GameState {
 	startedAt: number;
 	/** Set when the game transitions to 'won' or 'lost' so elapsed time freezes at completion. */
 	endedAt: number | null;
+	/** True when the player gave up rather than being beaten. Absent on older saves. */
+	conceded?: boolean;
 	log: LogEntry[];
 	/** Counters for the guidance layer: how many times the user has seen each rule fire. Persisted across games. */
 	seenRules: Record<string, number>;

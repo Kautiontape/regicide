@@ -114,7 +114,7 @@ toast reads "Could not share"; with it, "Copied to clipboard".
 |---|---|
 | Kind of project | HTML |
 | Upload | `paper-crowns-itch.zip`, tick **This file will be played in the browser** |
-| Viewport | 1280 x 1060 |
+| Viewport | 1280 x 720 |
 | Fullscreen button | on |
 | Mobile friendly | on |
 | Genre | Card Game |
@@ -125,15 +125,13 @@ word would sit as a bare keyword with nothing around it saying whose game it
 is, and it's what a trademark search looks for. The tagline already carries the
 discovery.
 
-1060 rather than a rounder 800: that's the height the board needs at 1280 wide
-to hold the damage phase — royal, played pile, damage meter, action row and a
-full hand — without the upper region having to scroll. Shorter frames still
-work, they just put a scrollbar on the card area, but the embed may as well be
-given the room. Measure it again if the board layout changes.
+The whole board fits 1280 x 720 with nothing scrolling, in every phase, so the
+embed can be a normal 16:9 frame. `docs/ui.md` holds the layout to that size;
+measure it again if the board changes.
 
 The board scales to the space it gets, so the viewport is a starting point
-rather than a constraint. Mobile friendly is on: the layout has real small-screen
-handling and the tutorial swaps to touch wording.
+rather than a constraint. Mobile friendly is on: the layout has its own phone
+arrangement, upright and on its side.
 
 Players have to click the game once before the keyboard reaches it. That's
 normal for itch embeds and worth a line in the description if anyone asks.

@@ -113,8 +113,8 @@
 		if (gs.turn === 1 && gs.phase === 'play' && !skip('script:t1-pre')) {
 			return {
 				id: 'script:t1-pre',
-				title: 'Welcome to Paper Crowns',
-				body: 'Tap a card to select it. Try the 5 of Spades.'
+				title: 'Your turn',
+				body: 'Pick the 5 of spades, then Play.'
 			};
 		}
 		if (gs.turn === 1 && gs.phase === 'damage' && !skip('script:t1-damage')) {
@@ -122,58 +122,37 @@
 				id: 'script:t1-damage',
 				title: '♠ Shield',
 				body:
-					"Nice. That's your ♠ Shield, absorbing 5 damage from the Jack for the rest of the fight. " +
-					'Each spade you play adds more shield on top. Jack swings back for 10. Your shield ' +
-					'soaks 5. Discard cards summing to at least 5 to cover the rest.',
+					"Your ♠ takes 5 off the Jack's 10, all battle. Now discard 5 or more to cover the rest."
 			};
 		}
 		if (gs.turn === 2 && gs.phase === 'play' && !skip('script:t2-pre')) {
-			return { id: 'script:t2-pre', title: 'Draw a hand', body: 'Try the 4 of Diamonds next.' };
+			return { id: 'script:t2-pre', title: 'Your turn', body: 'Diamonds draw. Play the 4 of diamonds.' };
 		}
 		if (gs.turn === 2 && gs.phase === 'damage' && !skip('script:t2-damage')) {
 			return {
 				id: 'script:t2-damage',
 				title: '♦ Draw',
 				body:
-					"♦ Draw 4. Hand's back up to full, and your shield from last turn is still active. " +
-					'Jack attacks for 10 again, but your shield brings it down to 5.',
+					"That filled your hand. Your shield is still up, so it's 5 to cover again."
 			};
 		}
 		if (gs.turn === 3 && gs.phase === 'play' && !skip('script:t3-pre')) {
-			return { id: 'script:t3-pre', title: 'Hit harder', body: 'Now the 3 of Clubs.' };
+			return { id: 'script:t3-pre', title: 'Your turn', body: 'Clubs hit twice as hard. Play the 3 of clubs.' };
 		}
 		if (gs.turn === 3 && gs.phase === 'damage' && !skip('script:t3-damage')) {
 			return {
 				id: 'script:t3-damage',
 				title: '♣ Double',
 				body:
-					'♣ doubles your damage. That 3 just hit for 6. Save your big clubs for your hardest hits.',
+					'That 3 hit for 6. Save big clubs for when it counts.'
 			};
 		}
 		if (gs.turn === 4 && gs.phase === 'play' && !skip('script:t4-pre')) {
 			return {
 				id: 'script:t4-pre',
 				title: 'Big finish',
-				body: 'Select both the Ace of Spades and the 4 of Hearts.'
+				body: 'An Ace joins any card. Pick the Ace of spades and the 4 of hearts together.'
 			};
-		}
-		return null;
-	}
-
-	/* ───────── reactive prompts (always-on, condition-driven) ───────── */
-
-	function reactivePrompt(): Prompt | null {
-		if (!gs) return null;
-		if (gs.phase === 'damage' && !game.canPay) {
-			if (gs.jestersRemaining > 0 && !acked.has('reactive:jester-forced')) {
-				return {
-					id: 'reactive:jester-forced',
-					title: 'Last chance',
-					body: "You can't cover this hit. Use a Jester now or you lose."
-				};
-			}
-			// canPay false + no jesters means the engine will already have transitioned to lost
-			// by the next render; the cant-pay one-shot still gives one final beat.
 		}
 		return null;
 	}
@@ -189,14 +168,14 @@
 			return {
 				id: 'royal:queen',
 				title: 'Queen',
-				body: 'Queen incoming. 30 HP, 15 attack. Bigger discard piles now, so hearts heal for more.'
+				body: 'The Queens have 30 health and hit for 15.'
 			};
 		}
 		if (gs.phase === 'play' && gs.currentEnemy?.rank === 'K' && !acked.has('royal:king')) {
 			return {
 				id: 'royal:king',
 				title: 'King',
-				body: 'King. 40 HP, 20 attack. Last one standing.'
+				body: 'The Kings have 40 health and hit for 20.'
 			};
 		}
 
@@ -213,8 +192,7 @@
 						id: 'hint:sameRankPicked',
 						title: 'Same-rank combo',
 						body:
-							'These play as one card. Damage sums and every suit power triggers. ' +
-							'Press Play to commit.'
+							'These play as one card: the damage adds up and every power fires.'
 					};
 				}
 			}
@@ -227,15 +205,14 @@
 				{
 					title: 'Animal Companion',
 					body:
-						'Aces are Animal Companions. Pair one with any card and both suit powers ' +
-						'trigger. Damage sums together.',
+						'Pair an Ace with any one card: the damage adds up and both powers fire.',
 				}
 			],
 			[
 				'suitImmunity',
 				{
 					title: 'Suit immunity',
-					body: "That power didn't trigger. Royals are immune to their own suit.",
+					body: 'That card hit, but its power did nothing. Royals are immune to their own suit.',
 				}
 			],
 			[
@@ -243,39 +220,33 @@
 				{
 					title: 'Exact kill',
 					body:
-						'Exact kill! The royal goes face-down on top of the tavern. The next diamond ' +
-						'you draw brings them back to your hand.',
+						'Hit a royal for exactly its health and it goes on top of the tavern. Draw it, and it fights for you.',
 				}
 			],
 			[
 				'overkill',
 				{
 					title: 'Overkill',
-					body: 'Defeated by overkill. The royal heads to the discard pile instead of the top of the tavern.'
+					body: 'More damage than it had health, so the royal goes to the discard, not the tavern.'
 				}
 			],
 			[
 				'sameRankCombo',
 				{
 					title: 'Same-rank combo',
-					body: 'These play as one big card. Damage sums and every suit power triggers.'
+					body: 'These play as one card: the damage adds up and every power fires.'
 				}
 			],
 			[
 				'heartsHeal',
 				{
 					title: '♥ Hearts heal',
-					body: '♥ heals! Shuffles the discard, then slides that many cards under the tavern.'
+					body: 'That many cards went from the discard to the bottom of the tavern.'
 				}
 			],
 			[
 				'jesterAbility',
-				{
-					title: 'Jester ability',
-					body:
-						'A Jester clears your hand and deals you a new one. Handy when you' +
-						"'re stuck — you've got a limited supply, so spend them wisely."
-				}
+				{ title: 'New hand', body: 'That Jester is spent. The royal is still immune to its suit.' }
 			]
 		];
 		// While the script is still running, only the T4 lessons (companion / immunity /
@@ -290,24 +261,13 @@
 			if (p) return p;
 		}
 
-		// Cant-pay terminal beat — only when the engine hasn't yet flipped to 'lost' (it will
-		// next tick, but we show this as a heads-up). Once 'lost' is set, the Defeat overlay
-		// takes over.
-		if (gs.phase === 'damage' && !game.canPay && gs.jestersRemaining === 0 && !acked.has('reactive:cant-pay')) {
-			return {
-				id: 'reactive:cant-pay',
-				title: 'Game over',
-				body: "Your hand can't cover the damage. The royals win this round."
-			};
-		}
-
 		return null;
 	}
 
 	/* ───────── selection ─────────
-	 * Priority: scripted (tutorial only) → reactive → contextual. */
+	 * Priority: scripted (tutorial only) → contextual. */
 
-	const current = $derived<Prompt | null>(scriptedPrompt() ?? reactivePrompt() ?? contextualPrompt());
+	const current = $derived<Prompt | null>(scriptedPrompt() ?? contextualPrompt());
 
 	function dismiss() {
 		const c = current;
@@ -318,46 +278,18 @@
 </script>
 
 {#if current}
-	<!-- Mobile: anchored above the action row + hand (~13rem) so it doesn't overlap
-		 either the header/stats area at top or the play button/cards at the bottom.
-		 Desktop: bottom-right corner. -->
-	<div
-		class="fixed z-40 bg-slate-900/95 border border-amber-400/60 rounded-xl p-3 sm:p-4 shadow-2xl tutorial-fade
-			left-2 right-2 max-w-none
-			bottom-[calc(13rem+env(safe-area-inset-bottom,0px))]
-			md:left-auto md:right-6 md:bottom-6 md:max-w-sm"
-	>
-		<div class="flex items-start gap-3">
-			<div class="text-amber-300 text-xl leading-none mt-0.5">✦</div>
-			<div class="flex-1">
-				<div class="font-bold text-amber-300 mb-1 text-sm sm:text-base">{current.title}</div>
-				<div class="text-xs sm:text-sm text-slate-200 leading-snug">{current.body}</div>
-			</div>
-			<button
-				type="button"
-				onclick={dismiss}
-				title="Got it"
-				class="shrink-0 rounded px-2.5 py-1 text-xs font-semibold leading-none bg-amber-400 text-slate-900 hover:bg-amber-300"
-				aria-label="Acknowledge"
-			>
-				OK
-			</button>
+	<!-- A small rule card. The board puts it in the gap between the royal and the hand. -->
+	<div class="slip slip-in flex items-start gap-3 max-w-md px-4 py-3" role="status">
+		<div class="text-sm leading-snug">
+			<b class="block">{current.title}</b>
+			{current.body}
 		</div>
+		<button
+			type="button"
+			onclick={dismiss}
+			class="shrink-0 rounded px-3 py-1.5 text-xs font-bold bg-ink text-white hover:bg-black"
+		>
+			OK
+		</button>
 	</div>
 {/if}
-
-<style>
-	@keyframes tutorial-in {
-		from {
-			opacity: 0;
-			transform: translateY(8px);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
-	}
-	:global(.tutorial-fade) {
-		animation: tutorial-in 0.25s ease-out;
-	}
-</style>

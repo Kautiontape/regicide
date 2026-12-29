@@ -23,6 +23,9 @@
 		discard: '–'
 	};
 
+	/** Suit lines already start with their suit, which the icon column shows. */
+	const words = (e: LogEntry) => (e.text.startsWith(ICON[e.kind]) ? e.text.slice(ICON[e.kind].length).trim() : e.text);
+
 	const COLOR: Partial<Record<LogEntry['kind'], string>> = {
 		heal: 'text-red-400',
 		draw: 'text-amber-300',
@@ -37,14 +40,20 @@
 	};
 </script>
 
-<div class="flex-1 flex flex-col gap-1 overflow-hidden">
-	<div class="text-xs uppercase tracking-wider text-slate-400">Log</div>
-	<div class="flex-1 overflow-y-auto text-xs space-y-1 pr-1">
+<div class="log flex-1 min-h-0 flex flex-col overflow-hidden">
+	<div class="lines flex-1 overflow-y-auto text-xs space-y-1 pr-1 pb-6">
 		{#each recent as e}
-			<div class="flex gap-2 {COLOR[e.kind] ?? 'text-slate-300'}">
+			<div class="flex gap-2 {COLOR[e.kind] ?? 'text-slate-200'}">
 				<span class="opacity-70 w-4 text-center">{ICON[e.kind]}</span>
-				<span class="flex-1 leading-snug">{e.text}</span>
+				<span class="flex-1 leading-snug first-letter:uppercase">{words(e)}</span>
 			</div>
 		{/each}
 	</div>
 </div>
+
+<style>
+	/* Older lines fade out, so nothing is cut through the middle. */
+	.lines {
+		mask-image: linear-gradient(black calc(100% - 2rem), transparent);
+	}
+</style>

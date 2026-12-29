@@ -6,9 +6,10 @@
 
 	interface Props {
 		state: GameState;
-		onNewGame: () => void;
+		onPlayAgain: () => void;
+		onMenu: () => void;
 	}
-	let { state, onNewGame }: Props = $props();
+	let { state, onPlayAgain, onMenu }: Props = $props();
 
 	const elapsedMs = $derived(
 		Math.max(0, (state.endedAt ?? Date.now()) - state.startedAt)
@@ -44,7 +45,7 @@
 			} else if (e.kind === 'defeat') {
 				if (/exact/i.test(e.text)) exactKills++;
 			} else if (e.kind === 'discard') {
-				// "Discarded N card(s) for X to cover Y damage."
+				// "Discarded N cards for X to cover Y damage."
 				const m = e.text.match(/for (\d+)/);
 				if (m) damageTaken += parseInt(m[1], 10);
 			} else if (e.kind === 'heal') {
@@ -103,7 +104,7 @@
 </script>
 
 <div
-	class="fixed inset-0 z-40 flex flex-col items-center justify-center p-6 overflow-hidden bg-slate-950/85 backdrop-blur-sm"
+	class="fixed inset-0 z-40 flex flex-col items-center justify-center p-6 overflow-hidden felt"
 	role="status"
 	aria-live="polite"
 >
@@ -134,7 +135,7 @@
 			{#if isDaily && state.config.dailyDate}
 				<div class="mt-1 text-xs text-amber-300/80 font-semibold tracking-wide">
 					Daily #{dailyNumber(state.config.dailyDate)}{#if record.attemptCount > 1}
-						<span class="text-slate-500"> · 🔁 attempt {record.attemptCount}</span>
+						<span class="text-felt-text"> · 🔁 attempt {record.attemptCount}</span>
 					{/if}
 				</div>
 			{/if}
@@ -147,57 +148,52 @@
 				</div>
 			{/if}
 			<div class="text-sm sm:text-base text-slate-300 mt-2">
-				All 12 royals defeated in {stats.turns} turn{stats.turns === 1 ? '' : 's'}
-				<span class="text-slate-500">·</span>
+				All 12 royals beaten in {stats.turns} turn{stats.turns === 1 ? '' : 's'}
+				<span class="text-felt-text">·</span>
 				<span class="font-mono tabular-nums text-slate-200">{formatDuration(elapsedMs)}</span>
 			</div>
 			{#if record.tutorial}
-				<div class="text-xs text-slate-500 mt-1">📖 with tutorial</div>
+				<div class="text-xs text-felt-text mt-1">📖 with tutorial</div>
 			{/if}
 		</div>
 
 		<div class="grid grid-cols-2 gap-2 sm:gap-3 w-full">
-			<div class="bg-slate-900/60 border border-slate-700 rounded-lg px-3 py-2">
-				<div class="text-[10px] uppercase tracking-wider text-slate-400">Damage dealt</div>
+			<div class="bg-black/30 rounded-lg px-3 py-2">
+				<div class="text-xs text-felt-text">Damage dealt</div>
 				<div class="text-xl font-bold text-red-300">{stats.damageDealt}</div>
 			</div>
-			<div class="bg-slate-900/60 border border-slate-700 rounded-lg px-3 py-2">
-				<div class="text-[10px] uppercase tracking-wider text-slate-400">Damage taken</div>
+			<div class="bg-black/30 rounded-lg px-3 py-2">
+				<div class="text-xs text-felt-text">Damage taken</div>
 				<div class="text-xl font-bold text-slate-200">{stats.damageTaken}</div>
 			</div>
-			<div class="bg-slate-900/60 border border-slate-700 rounded-lg px-3 py-2">
-				<div class="text-[10px] uppercase tracking-wider text-slate-400">Exact kills</div>
+			<div class="bg-black/30 rounded-lg px-3 py-2">
+				<div class="text-xs text-felt-text">Exact kills</div>
 				<div class="text-xl font-bold text-amber-300">{stats.exactKills}</div>
 			</div>
-			<div class="bg-slate-900/60 border border-slate-700 rounded-lg px-3 py-2">
-				<div class="text-[10px] uppercase tracking-wider text-slate-400">♥ Healed</div>
+			<div class="bg-black/30 rounded-lg px-3 py-2">
+				<div class="text-xs text-felt-text">♥ Healed</div>
 				<div class="text-xl font-bold text-red-300">{stats.healed}</div>
 			</div>
-			<div class="bg-slate-900/60 border border-slate-700 rounded-lg px-3 py-2">
-				<div class="text-[10px] uppercase tracking-wider text-slate-400">♦ Drawn</div>
+			<div class="bg-black/30 rounded-lg px-3 py-2">
+				<div class="text-xs text-felt-text">♦ Drawn</div>
 				<div class="text-xl font-bold text-amber-200">{stats.drawn}</div>
 			</div>
-			<div class="bg-slate-900/60 border border-slate-700 rounded-lg px-3 py-2">
-				<div class="text-[10px] uppercase tracking-wider text-slate-400">♠ Shield</div>
+			<div class="bg-black/30 rounded-lg px-3 py-2">
+				<div class="text-xs text-felt-text">♠ Shield</div>
 				<div class="text-xl font-bold text-blue-300">{stats.shielded}</div>
 			</div>
 		</div>
 
 		{#if stats.jestersUsed > 0}
-			<div class="text-xs text-slate-400">
-				{stats.jestersUsed} jester{stats.jestersUsed === 1 ? '' : 's'} used
+			<div class="text-xs text-felt-text">
+				{stats.jestersUsed} Jester{stats.jestersUsed === 1 ? '' : 's'} used
 			</div>
 		{/if}
 
 		<div class="mt-2 flex flex-wrap gap-2 items-center justify-center">
+			<button type="button" onclick={onMenu} class="btn btn-quiet">Menu</button>
 			<ShareButton {record} />
-			<button
-				type="button"
-				onclick={onNewGame}
-				class="px-6 py-3 rounded-lg font-bold bg-amber-400 hover:bg-amber-300 text-slate-900 transition-colors"
-			>
-				New game
-			</button>
+			<button type="button" onclick={onPlayAgain} class="btn btn-go">Play again</button>
 		</div>
 	</div>
 </div>

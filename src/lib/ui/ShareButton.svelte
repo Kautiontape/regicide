@@ -35,7 +35,7 @@
 	<button
 		type="button"
 		onclick={share}
-		class="px-4 py-2 rounded-lg font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 ring-1 ring-slate-700 transition-colors flex items-center justify-center gap-2"
+		class="btn btn-quiet flex items-center justify-center gap-2"
 	>
 		<span aria-hidden="true">↗</span>
 		<span>Share result</span>

@@ -16,10 +16,14 @@ import {
 	type RuleId
 } from './engine';
 import { recordCompletedGame } from './history';
-import { loadDailyAttempt, saveDailyAttempt } from './daily';
+import { loadDailyAttempt, saveDailyAttempt, seedFor, todayKey } from './daily';
 
 const SAVE_KEY = 'regicide:save:v1';
 const SEEN_KEY = 'regicide:seen:v1';
+const TUTORIAL_DONE_KEY = 'regicide:tutorialDone:v1';
+
+/** Canonical solo Regicide: two Jesters, eight cards. */
+const SOLO = { jesters: 2, handSize: 8 } as const;
 
 function loadState(): GameState | null {
 	if (!browser) return null;
@@ -101,6 +105,19 @@ function createGameStore() {
 		saveState(s);
 	}
 
+	/** Start a run of the given kind. `seed` lets the menu deal the game whose first royal it is
+	 *  already showing. Committing to any run counts as having seen the tutorial offer. */
+	function startRun(kind: 'normal' | 'tutorial' | 'daily', seed?: number) {
+		if (browser) localStorage.setItem(TUTORIAL_DONE_KEY, '1');
+		if (kind === 'daily') {
+			// The tutorial's scripted hand would make daily scores incomparable, so it's always off.
+			const date = todayKey();
+			start({ ...SOLO, tutorial: false, mode: 'daily', dailyDate: date }, seedFor(date));
+			return;
+		}
+		start({ ...SOLO, tutorial: kind === 'tutorial', mode: 'normal' }, seed);
+	}
+
 	function abandon() {
 		state = null;
 		selected = [];
@@ -113,7 +130,7 @@ function createGameStore() {
 	function concede() {
 		if (!state) return;
 		if (state.phase === 'won' || state.phase === 'lost') return;
-		state = { ...state, phase: 'lost', endedAt: Date.now() };
+		state = { ...state, phase: 'lost', endedAt: Date.now(), conceded: true };
 		selected = [];
 		maybeRecordCompletion(state);
 		saveState(state);
@@ -250,7 +267,7 @@ function createGameStore() {
 			return state ? canPayDamage(state) : true;
 		},
 		init,
-		start,
+		startRun,
 		abandon,
 		concede,
 		toggleSelect,

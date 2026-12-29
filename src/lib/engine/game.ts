@@ -55,7 +55,7 @@ export function newGame(config: GameConfig, seed = Date.now()): GameState {
 	const enemy = castle.shift()!;
 
 	const log: LogEntry[] = [
-		{ turn: 1, kind: 'newRoyal', text: `${rankName(enemy.rank)} of ${enemy.suit} appears (HP ${enemy.maxHealth}, ATK ${enemy.attack}).` }
+		{ turn: 1, kind: 'newRoyal', text: `${rankName(enemy.rank)} of ${enemy.suit} appears. ${enemy.maxHealth} health, hits for ${enemy.attack}.` }
 	];
 
 	return {
@@ -137,7 +137,7 @@ export function play(state: GameState, cardIds: string[]): ResolveResult {
 	};
 	s = appendLog(s, {
 		kind: 'damage',
-		text: `Dealt ${damage} damage. ${rankName(enemy.rank)} of ${enemy.suit}: ${Math.max(0, remaining)}/${enemy.maxHealth} HP.`
+		text: `Dealt ${damage} damage. ${rankName(enemy.rank)} of ${enemy.suit} has ${Math.max(0, remaining)} left.`
 	});
 
 	if (remaining <= 0) {
@@ -217,17 +217,17 @@ function defeatRoyal(state: GameState, exact: boolean): GameState {
 	if (exact) {
 		// Place on TOP of tavern (next draw).
 		s = { ...s, tavernDeck: [...s.tavernDeck, royalCard] };
-		s = appendLog(s, { kind: 'defeat', text: `${rankName(enemy.rank)} of ${enemy.suit} defeated by exact damage — placed on top of the tavern deck.` });
+		s = appendLog(s, { kind: 'defeat', text: `${rankName(enemy.rank)} of ${enemy.suit} beaten by exact damage. It goes on top of the tavern.` });
 	} else {
 		s = { ...s, discardPile: [...s.discardPile, royalCard] };
-		s = appendLog(s, { kind: 'defeat', text: `${rankName(enemy.rank)} of ${enemy.suit} defeated.` });
+		s = appendLog(s, { kind: 'defeat', text: `${rankName(enemy.rank)} of ${enemy.suit} beaten.` });
 	}
 
 	// Advance to next royal.
 	if (s.castleDeck.length === 0) {
 		return appendLog(
 			{ ...s, currentEnemy: null, phase: 'won', endedAt: Date.now() },
-			{ kind: 'win', text: 'All royals defeated. You win!' }
+			{ kind: 'win', text: 'All royals beaten. You win!' }
 		);
 	}
 	const next = s.castleDeck[0];
@@ -242,7 +242,7 @@ function defeatRoyal(state: GameState, exact: boolean): GameState {
 	};
 	s = appendLog(s, {
 		kind: 'newRoyal',
-		text: `${rankName(next.rank)} of ${next.suit} appears (HP ${next.maxHealth}, ATK ${next.attack}).`
+		text: `${rankName(next.rank)} of ${next.suit} appears. ${next.maxHealth} health, hits for ${next.attack}.`
 	});
 	return playStartCheck(s);
 }
@@ -273,7 +273,7 @@ export function takeDamage(state: GameState, discardIds: string[]): GameState {
 		hand: newHand,
 		discardPile: [...state.discardPile, ...cards]
 	};
-	s = appendLog(s, { kind: 'discard', text: `Discarded ${cards.length} card(s) for ${sum} to cover ${dmg} damage.` });
+	s = appendLog(s, { kind: 'discard', text: `Discarded ${cards.length} card${cards.length === 1 ? '' : 's'} for ${sum} to cover ${dmg} damage.` });
 	return endTurn(s);
 }
 
@@ -361,6 +361,21 @@ function playStartCheck(state: GameState): GameState {
 	return s;
 }
 
+export type LossReason = 'conceded' | 'outOfCards' | 'overwhelmed';
+
+/** Why a lost run ended, so the result screen never blames a royal for something else.
+ *  Saves from before the `conceded` flag are read from the maths: a hit the hand could have
+ *  covered can only have ended the run by conceding. */
+export function lossReason(state: GameState): LossReason {
+	if (state.conceded) return 'conceded';
+	if (state.log.at(-1)?.kind === 'lose') {
+		return state.hand.length === 0 && state.log.at(-1)!.text.startsWith('No cards left')
+			? 'outOfCards'
+			: 'overwhelmed';
+	}
+	return canPayDamage(state) ? 'conceded' : 'overwhelmed';
+}
+
 /** Solo Jester ability: discard your current hand and refill to handSize from the tavern.
  *  Does NOT cancel enemy immunity. Does NOT count as drawing for the ♦ Diamonds immunity rule.
  *  Usable at the start of Step 1 (play phase) or Step 4 (damage phase). */
@@ -384,7 +399,7 @@ export function useJester(state: GameState): GameState {
 	};
 	s = appendLog(s, {
 		kind: 'jester',
-		text: `Jester ability used — discarded ${dumped.length} card${dumped.length === 1 ? '' : 's'}, drew ${drawn.length}. (${s.jestersRemaining} left)`
+		text: `Played a Jester: discarded ${dumped.length} card${dumped.length === 1 ? '' : 's'}, drew ${drawn.length}. (${s.jestersRemaining} left)`
 	});
 	// Re-run the phase-appropriate lose check. The Jester can fail to refill if the tavern is
 	// empty (or doesn't have enough left to cover damage), and that final charge being spent
