@@ -96,7 +96,7 @@ export function forecast(state: GameState, cardIds: string[]): Forecast | null {
 				value: total,
 				suppressed,
 				summary: suppressed
-					? `♥ heal suppressed (immunity)`
+					? `♥ blocked`
 					: heal === 0
 						? `♥ no cards in discard to heal`
 						: heal < total
@@ -115,7 +115,7 @@ export function forecast(state: GameState, cardIds: string[]): Forecast | null {
 				value: total,
 				suppressed,
 				summary: suppressed
-					? `♦ draw suppressed (immunity)`
+					? `♦ blocked`
 					: canDraw === 0
 						? `♦ no draw (hand full or deck empty)`
 						: canDraw < total
@@ -132,7 +132,7 @@ export function forecast(state: GameState, cardIds: string[]): Forecast | null {
 				suit: 'clubs',
 				value: total,
 				suppressed,
-				summary: suppressed ? `♣ double suppressed (immunity)` : `♣ damage ×2`
+				summary: suppressed ? `♣ blocked` : `♣ damage ×2`
 			});
 		} else {
 			// spades
@@ -140,7 +140,7 @@ export function forecast(state: GameState, cardIds: string[]): Forecast | null {
 				suit: 'spades',
 				value: total,
 				suppressed,
-				summary: suppressed ? `♠ shield suppressed (immunity)` : `♠ shield +${total}`
+				summary: suppressed ? `♠ blocked` : `♠ shield +${total}`
 			});
 		}
 	}

@@ -1,35 +1,68 @@
 <script lang="ts">
-	const rows = [
-		{ glyph: '♥', name: 'Heart', color: 'text-red-300', text: 'Heal: shuffle that many cards from discard back into the bottom of the tavern.' },
-		{ glyph: '♦', name: 'Diamond', color: 'text-amber-300', text: 'Draw that many cards (capped at hand size).' },
-		{ glyph: '♣', name: 'Club', color: 'text-emerald-300', text: 'Damage ×2 for this attack.' },
-		{ glyph: '♠', name: 'Spade', color: 'text-blue-300', text: 'Shield: reduce the royal\'s attack by that much for the rest of the battle. Stacks.' }
+	const powers = [
+		{ glyph: '♥', red: true, name: 'Heal', text: 'That many discarded cards go under the tavern.' },
+		{ glyph: '♦', red: true, name: 'Draw', text: 'Draw that many cards, up to a full hand.' },
+		{ glyph: '♣', red: false, name: 'Double', text: 'This attack does twice the damage.' },
+		{ glyph: '♠', red: false, name: 'Shield', text: 'The royal hits for that much less, all battle. Adds up.' }
 	];
 </script>
 
-<div class="flex flex-col gap-1">
-	<div class="text-xs uppercase tracking-wider text-slate-400">Powers</div>
-	<div class="space-y-1.5 text-xs">
-		{#each rows as r}
-			<div class="flex items-start gap-2 leading-snug">
-				<span class="{r.color} font-bold w-4 text-center flex-shrink-0 suit-glyph">{r.glyph}</span>
-				<span class="text-slate-300">{r.text}</span>
-			</div>
-		{/each}
-		<div class="text-[11px] text-slate-500 pt-1 border-t border-slate-800/60 mt-1">
-			Royals are immune to their own suit. The Jesters on the screen edge are one-shot
-			rescues — discard your hand and refill (does not cancel immunity).
+<div class="cards">
+	{#each powers as p (p.glyph)}
+		<div class="power">
+			<span class={['pip', p.red ? 'text-red-600' : 'text-slate-900']} aria-hidden="true">{p.glyph}</span>
+			<b>{p.name}</b>
+			<span>{p.text}</span>
 		</div>
-	</div>
+	{/each}
 </div>
+<p class="slip note">
+	Every card also hits for its value. A royal is immune to its own suit: those cards still hit, but their power does
+	nothing.
+</p>
 
 <style>
-	/* Force text-style (mono-color, font-controlled) rendering so all four suit glyphs
-	   are the same size and baseline. Without this, browsers may render some (♥ ♦)
-	   as emoji and others (♣ ♠) as text, breaking alignment and ignoring CSS color. */
-	.suit-glyph {
-		font-variant-emoji: text;
-		font-feature-settings: 'ss01';
-		line-height: 1.25;
+	.cards {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 10rem));
+		justify-content: center;
+		gap: 0.75rem;
+	}
+	@media (min-width: 40rem) {
+		.cards {
+			grid-template-columns: repeat(4, minmax(0, 10rem));
+		}
+	}
+	.power {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 0.9rem 0.8rem 1.1rem;
+		border-radius: 0.75rem;
+		background: white;
+		color: var(--color-ink);
+		text-align: center;
+		box-shadow: 0 5px 16px rgb(0 0 0 / 0.45);
+	}
+	.power:nth-child(odd) {
+		rotate: -1.2deg;
+	}
+	.power:nth-child(even) {
+		rotate: 0.9deg;
+	}
+	.pip {
+		font-size: 2.6rem;
+		line-height: 1;
+	}
+	b {
+		margin: 0.3rem 0 0.25rem;
+		font-size: 1.0625rem;
+	}
+	.note {
+		position: relative;
+		max-width: 27rem;
+		margin: 0.9rem auto 0.2rem;
+		padding: 0.6rem 1rem;
+		text-align: center;
 	}
 </style>

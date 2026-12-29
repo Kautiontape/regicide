@@ -1,12 +1,10 @@
 import { browser } from '$app/env';
-import type { GameMode, GameState, LogEntry } from './engine';
+import { lossReason, type GameMode, type GameState, type LogEntry, type LossReason, type Suit } from './engine';
 
 const HISTORY_KEY = 'regicide:history:v1';
 const MAX_RECORDS = 200;
 
 export interface GameRecord {
-	/** Normal-mode losses are still excluded; daily losses are persisted so the player can
-	 *  see "got to the Queen on Daily #34". */
 	outcome: 'won' | 'lost';
 	mode: GameMode;
 	/** YYYY-MM-DD key from daily.ts, only set when mode === 'daily'. Lets the history list
@@ -35,6 +33,10 @@ export interface GameRecord {
 	/** Count of solo Jester abilities activated during the run. 0 = no rescues. */
 	jestersUsed: number;
 	royalsDefeated: number;
+	/** The royal still standing when a lost run ended. Absent on wins and older records. */
+	lastRoyal?: { rank: 'J' | 'Q' | 'K'; suit: Suit };
+	/** Why a lost run ended. Absent on wins and older records. */
+	lossReason?: LossReason;
 }
 
 export type Tier = 'gold' | 'silver' | 'bronze';
@@ -69,7 +71,7 @@ export function loadHistory(): GameRecord[] {
 		// Migrate legacy records: pre-mode records were all normal-mode wins with no tutorial
 		// tracking, so backfill those defaults only when the field is missing.
 		return (parsed as Array<Partial<GameRecord> & { outcome: string }>)
-			.filter((r) => r.outcome === 'won' || (r.outcome === 'lost' && r.mode === 'daily'))
+			.filter((r) => r.outcome === 'won' || r.outcome === 'lost')
 			.map((r): GameRecord => {
 				const rec = r as GameRecord;
 				return {
@@ -139,13 +141,14 @@ function statsFromLog(log: LogEntry[]) {
 }
 
 /** Pure projection of a completed (or finished-but-unrecorded) GameState into a GameRecord.
- *  Used both by recordCompletedGame and by the Victory/Defeat overlays so they can hand a
+ *  Used both by recordCompletedGame and by Results, so it can hand a
  *  fully-formed record to the share button without re-deriving any of the math themselves. */
 export function buildRecord(state: GameState, attemptCount = 1): GameRecord {
 	const completedAt = state.endedAt ?? Date.now();
 	const elapsedMs = Math.max(0, completedAt - state.startedAt);
 	const stats = statsFromLog(state.log);
 	const outcome: GameRecord['outcome'] = state.phase === 'won' ? 'won' : 'lost';
+	const enemy = state.currentEnemy;
 	return {
 		outcome,
 		mode: state.config.mode ?? 'normal',
@@ -158,17 +161,20 @@ export function buildRecord(state: GameState, attemptCount = 1): GameRecord {
 		elapsedMs,
 		startedAt: state.startedAt,
 		completedAt,
-		...stats
+		...stats,
+		...(outcome === 'lost' && enemy
+			? { lastRoyal: { rank: enemy.rank, suit: enemy.suit }, lossReason: lossReason(state) }
+			: {})
 	};
 }
 
-/** Build and persist a record from a completed game. Daily losses are persisted; normal-mode
- *  losses are intentionally dropped (only victories show up in the normal history list). */
+/** Build and persist a record from a completed game, won or lost. The one exception is a normal
+ *  run conceded before any royal fell: that's a restart, not a run worth a card on the menu. */
 export function recordCompletedGame(state: GameState, attemptCount = 1): GameRecord | null {
 	if (state.phase !== 'won' && state.phase !== 'lost') return null;
 	const mode: GameMode = state.config.mode ?? 'normal';
-	if (state.phase === 'lost' && mode !== 'daily') return null;
 	const record = buildRecord(state, attemptCount);
+	if (mode !== 'daily' && record.lossReason === 'conceded' && record.royalsDefeated === 0) return null;
 	const all = loadHistory();
 	// De-dupe: if a record with the same startedAt already exists, replace it instead of
 	// appending. Defends against double-recording when the store fires effects twice.
@@ -188,6 +194,21 @@ export function summarize(records: GameRecord[]): HistorySummary {
 	const bestTimeMs = wins === 0 ? null : Math.min(...wonRecords.map((r) => r.elapsedMs));
 	const totalTimeMs = records.reduce((s, r) => s + r.elapsedMs, 0);
 	return { wins, bestTurns, bestTimeMs, totalTimeMs };
+}
+
+const RANK_NAME = { J: 'Jack', Q: 'Queen', K: 'King' } as const;
+
+/** "Jack of hearts". */
+export function royalName(r: { rank: 'J' | 'Q' | 'K'; suit: Suit }): string {
+	return `${RANK_NAME[r.rank]} of ${r.suit}`;
+}
+
+/** One plain sentence for how a run went: "Won in 35 turns", "Fell to the King of clubs". */
+export function describeRun(r: GameRecord): string {
+	if (r.outcome === 'won') return `Won in ${r.turns} turns`;
+	if (r.lossReason === 'conceded') return `Conceded on turn ${r.turns}`;
+	if (r.lossReason === 'outOfCards') return 'Ran out of cards';
+	return r.lastRoyal ? `Fell to the ${royalName(r.lastRoyal)}` : `Lost on turn ${r.turns}`;
 }
 
 export function formatDuration(ms: number): string {

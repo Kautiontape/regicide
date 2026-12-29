@@ -1,849 +1,610 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { carry } from '#lib/carry.js';
+	import { checkCombo, forecast, type Card as CardType } from '#lib/engine/index.js';
+	import { royalName } from '#lib/history.js';
 	import { game } from '#lib/store.svelte.js';
-	import { checkCombo, forecast, RULE_TEXT, type Card as CardType, type RuleId } from '#lib/engine/index.js';
 	import { tutorialAdvice } from '#lib/tutorial.js';
 	import Card from './Card.svelte';
-	import Royal from './Royal.svelte';
-	import PhaseStrip from './PhaseStrip.svelte';
-	import Log from './Log.svelte';
-	import Forecast from './Forecast.svelte';
-	import DamageMeter from './DamageMeter.svelte';
+	import Dialog from './Dialog.svelte';
+	import JesterFace from './JesterFace.svelte';
+	import Jesters from './Jesters.svelte';
 	import Legend from './Legend.svelte';
-	import Tutorial from './Tutorial.svelte';
-	import JesterTray from './JesterTray.svelte';
-	import JesterIcon from './JesterIcon.svelte';
+	import Log from './Log.svelte';
+	import Pile from './Pile.svelte';
 	import PilePeek from './PilePeek.svelte';
-	import InfoSlot, { type InfoKind } from './InfoSlot.svelte';
-	import Victory from './Victory.svelte';
-	import Defeat from './Defeat.svelte';
+	import Results from './Results.svelte';
+	import Royal from './Royal.svelte';
 	import Timer from './Timer.svelte';
+	import Tutorial from './Tutorial.svelte';
 
 	const gs = $derived(game.state);
 	const selected = $derived(game.selected);
 
-	// Stable hand sort: suit (alternating colors for scanability) then rank ascending; jesters last.
-	const SUIT_ORDER: Record<string, number> = { hearts: 0, clubs: 1, diamonds: 2, spades: 3 };
-	const RANK_ORDER: Record<string, number> = {
-		A: 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10,
-		J: 11, Q: 12, K: 13, JESTER: 99
-	};
-	function sortHand(hand: CardType[]): CardType[] {
-		return [...hand].sort((a, b) => {
-			const sa = a.suit ? SUIT_ORDER[a.suit] : 99;
-			const sb = b.suit ? SUIT_ORDER[b.suit] : 99;
-			if (sa !== sb) return sa - sb;
-			return RANK_ORDER[a.rank] - RANK_ORDER[b.rank];
-		});
-	}
-	const sortedHand = $derived(gs ? sortHand(gs.hand) : []);
+	// Stable hand sort: suit (alternating colors for scanability) then value.
+	const SUIT_ORDER = { hearts: 0, clubs: 1, diamonds: 2, spades: 3 } as const;
+	const suitOrder = (c: CardType) => (c.suit ? SUIT_ORDER[c.suit] : 99);
+	const sortedHand = $derived(
+		gs ? [...gs.hand].sort((a, b) => suitOrder(a) - suitOrder(b) || a.value - b.value) : []
+	);
 
-	let openPile: 'tavern' | 'discard' | null = $state(null);
-	let mobileSheet: 'log' | 'legend' | null = $state(null);
-	let confirmNewGame = $state(false);
-	// Lifted from JesterTray so this component can suppress its own keyboard shortcuts
-	// while the Jester confirmation dialog is showing.
-	let jesterOpen = $state(false);
+	let panel = $state<'tavern' | 'discard' | 'log' | 'powers' | 'concede' | null>(null);
+	const closePanel = () => (panel = null);
 
-	type SlotMsg = { kind: InfoKind; text: string; detail?: string };
-	let infoOverride = $state<SlotMsg | null>(null);
-	let infoTimer: number | null = null;
+	const over = $derived(gs?.phase === 'won' || gs?.phase === 'lost');
+	const royalsLeft = $derived(gs ? gs.castleDeck.length + (gs.currentEnemy ? 1 : 0) : 0);
 
-	function setOverride(m: SlotMsg, ttlMs = 4000) {
-		infoOverride = m;
-		if (infoTimer) clearTimeout(infoTimer);
-		infoTimer = window.setTimeout(() => {
-			infoOverride = null;
-			infoTimer = null;
-		}, ttlMs);
-	}
-
-	function clearOverride() {
-		infoOverride = null;
-		if (infoTimer) {
-			clearTimeout(infoTimer);
-			infoTimer = null;
-		}
-	}
-
-	// What's currently selected — is it a legal combo?
 	const selectedCards = $derived(gs ? gs.hand.filter((c) => selected.includes(c.id)) : []);
 	const combo = $derived(selected.length > 0 ? checkCombo(selectedCards) : null);
+	const plan = $derived(gs?.phase === 'play' ? forecast(gs, selected) : null);
 
-	// In play phase: which cards in hand are illegal to add to the current selection?
+	/** Can this card join the current selection? */
 	function isAddable(c: CardType): boolean {
-		if (!gs || gs.phase !== 'play') return true;
-		if (selected.includes(c.id)) return true; // already selected → can deselect
-		const candidate = [...selectedCards, c];
-		return checkCombo(candidate).ok;
+		if (!gs || gs.phase !== 'play' || selected.includes(c.id)) return true;
+		return checkCombo([...selectedCards, c]).ok;
 	}
 
-	// Live forecast for the play phase.
-	const fc = $derived(gs && gs.phase === 'play' ? forecast(gs, selected) : null);
+	// Damage phase: what the hit costs, and what the picked cards cover.
+	const owed = $derived(game.effectiveAttack);
+	const picked = $derived(selectedCards.reduce((s, c) => s + c.value, 0));
+	const have = $derived(gs ? gs.hand.reduce((s, c) => s + c.value, 0) : 0);
 
-	// In damage phase: what does the selection cover?
-	const selectedSum = $derived(selectedCards.reduce((s, c) => s + c.value, 0));
-	const damageOwed = $derived(game.effectiveAttack);
-	const baseAttack = $derived(gs?.currentEnemy?.attack ?? 0);
-
-	// In damage phase with selection empty, surface the auto-pick set as green outlines.
-	const suggestedSet = $derived(
-		gs && gs.phase === 'damage' && damageOwed > 0 && selected.length === 0
-			? new Set(game.suggestedDiscards)
-			: new Set<string>()
+	// Nothing in hand can save the run, but a Jester can. Then the Jester is the thing to press.
+	const needsJester = $derived(
+		!!gs &&
+			gs.jestersRemaining > 0 &&
+			((gs.phase === 'damage' && !game.canPay) || (gs.phase === 'play' && gs.hand.length === 0))
 	);
 
-	// Tutorial recommendations: amber pulsing outline on cards the script wants the player
-	// to act on right now. Only IDs actually present in hand survive — the helper may name
-	// cards that haven't been drawn yet (e.g. 4♥ at the start of T2 before the diamond draw).
+	// Pointing at Auto-pick outlines what it would discard.
+	let previewing = $state(false);
+	const suggested = $derived(
+		previewing && gs?.phase === 'damage' && owed > 0 && selected.length === 0 ? game.suggestedDiscards : []
+	);
+	// What the tutorial is asking for right now. It can name cards that aren't drawn yet.
 	const advice = $derived(gs ? tutorialAdvice(gs) : { play: [], discard: [] });
-	const recommendedSet = $derived(() => {
-		if (!gs) return new Set<string>();
-		const handIds = new Set(gs.hand.map((c) => c.id));
-		const ids = gs.phase === 'play' ? advice.play : gs.phase === 'damage' ? advice.discard : [];
-		return new Set(ids.filter((id) => handIds.has(id)));
-	});
-
-	// During play, cards matching the royal's still-active immune suit won't trigger powers.
-	const suppressedSuit = $derived(
-		gs && gs.currentEnemy && !gs.immunityCancelled && gs.phase === 'play'
-			? gs.currentEnemy.suit
-			: null
+	const recommended = $derived(
+		gs?.phase === 'play' ? advice.play : gs?.phase === 'damage' ? advice.discard : []
 	);
 
-	const SUIT_RULE: Record<string, string> = {
-		hearts: '♥ Heal: returns that many cards from discard to the bottom of the tavern.',
-		diamonds: '♦ Draw: draw that many cards (capped at hand size).',
-		clubs: '♣ Double: this attack deals double damage.',
-		spades: "♠ Shield: reduce the royal's attack by that much for the rest of the battle."
+	const blockedSuit = $derived(
+		gs?.phase === 'play' && gs.currentEnemy && !gs.immunityCancelled ? gs.currentEnemy.suit : null
+	);
+
+	/* Asking about a card (hover, focus, long press) explains it above the hand. */
+	let asked = $state<CardType | null>(null);
+	const POWER = {
+		hearts: (n: number) => `♥ Heal: ${n} discarded cards go under the tavern.`,
+		diamonds: (n: number) => `♦ Draw ${n}, up to a full hand.`,
+		clubs: () => '♣ Double: this attack does twice the damage.',
+		spades: (n: number) => `♠ Shield: the royal hits for ${n} less, all battle.`
 	};
+	const cardHint = $derived.by(() => {
+		if (!asked?.suit || selected.length > 0 || gs?.phase !== 'play') return null;
+		return asked.suit === blockedSuit
+			? `Hits for ${asked.value}. No power: this royal is immune to ${asked.suit}.`
+			: `Hits for ${asked.value}. ${POWER[asked.suit](asked.value)}`;
+	});
 
-	function describeCard(c: CardType): SlotMsg {
-		const rankLabel = c.rank === '10' ? '10' : c.rank;
-		return {
-			kind: 'card',
-			text: `${rankLabel} of ${c.suit} · value ${c.value}`,
-			detail: c.suit ? SUIT_RULE[c.suit] : undefined
-		};
-	}
-
-	function describeRoyal(): SlotMsg | null {
-		if (!gs?.currentEnemy) return null;
-		const r = gs.currentEnemy;
-		const rankLabel = r.rank === 'J' ? 'Jack' : r.rank === 'Q' ? 'Queen' : 'King';
-		const remainingHP = r.maxHealth - r.damageTaken;
-		const eff = Math.max(0, r.attack - game.shield);
-		const detail = gs.immunityCancelled
-			? 'A Jester knocked out this royal\'s immunity.'
-			: `Immune to ${r.suit} — those cards still hit, but their powers fizzle.`;
-		return {
-			kind: 'royal',
-			text: `${rankLabel} of ${r.suit} · HP ${remainingHP}/${r.maxHealth} · ATK ${eff}`,
-			detail
-		};
-	}
-
-	function describeResolve(): SlotMsg | null {
+	/* What the last play did that the table alone doesn't make obvious. Shown briefly. */
+	let news = $state<string | null>(null);
+	$effect(() => {
 		const a = game.lastAction;
-		if (!a || a.kind !== 'play') return null;
-		const result = a.result;
+		if (a?.kind !== 'play') return;
 		const parts: string[] = [];
-		for (const act of result.activations) {
-			if (act.suppressed) {
-				parts.push(`${act.suit} suppressed (immunity)`);
-				continue;
-			}
-			let id: RuleId;
-			if (act.suit === 'hearts') id = 'heartsHeal';
-			else if (act.suit === 'diamonds') id = 'diamondsDraw';
-			else if (act.suit === 'clubs') id = 'clubsDouble';
-			else id = 'spadesShield';
-			parts.push(RULE_TEXT[id].short);
+		const { defeated, state: after } = a.result;
+		if (defeated) {
+			// The beaten royal is the last card moved: on top of the tavern, or of the discard.
+			const card = (defeated.exact ? after.tavernDeck : after.discardPile).at(-1);
+			const name = card ? royalName(card as Parameters<typeof royalName>[0]) : 'Royal';
+			parts.push(defeated.exact ? `Exact! The ${name} is on top of the tavern.` : `The ${name} is beaten.`);
 		}
-		if (result.defeated) {
-			parts.push(result.defeated.exact ? '★ exact kill' : 'royal defeated');
+		// Once it's beaten its immunity no longer matters, and the next royal has its own.
+		for (const x of defeated ? [] : a.result.activations) {
+			if (x.suppressed) parts.push(`${x.suit[0].toUpperCase()}${x.suit.slice(1)} blocked.`);
 		}
-		if (parts.length === 0) return null;
-		return { kind: 'resolve', text: parts.join(' · ') };
-	}
-
-	const computedSlot = $derived<SlotMsg>(buildSlot());
-
-	function buildSlot(): SlotMsg {
-		if (!gs) return { kind: 'prompt', text: '' };
-		if (gs.phase === 'won') return { kind: 'success', text: 'You defeated all 12 royals.' };
-		if (gs.phase === 'lost') return { kind: 'warn', text: 'The royals win this round.' };
-		if (gs.phase === 'play') {
-			if (selected.length === 0) return { kind: 'prompt', text: 'Pick a card to play, or a legal combo.' };
-			if (combo && !combo.ok) return { kind: 'warn', text: combo.reason };
-			if (selectedCards.length === 1) return describeCard(selectedCards[0]);
-			if (combo && combo.ok) {
-				return {
-					kind: 'prompt',
-					text: `Combo of ${selectedCards.length} ready`,
-					detail: 'Press Play to commit.'
-				};
-			}
-		}
-		if (gs.phase === 'damage') {
-			if (damageOwed === 0) return { kind: 'success', text: 'No damage this turn — your shields covered it. End turn.' };
-			if (!game.canPay) return { kind: 'warn', text: `Cannot cover ${damageOwed} damage. Game over.` };
-			if (selectedSum >= damageOwed)
-				return {
-					kind: 'success',
-					text: `Discard ${selectedCards.length} card${selectedCards.length === 1 ? '' : 's'} for ${selectedSum} (≥ ${damageOwed}).`
-				};
-			return {
-				kind: 'prompt',
-				text: `Need to discard cards summing ≥ ${damageOwed}.`,
-				detail: `Currently ${selectedSum}.`
-			};
-		}
-		return { kind: 'prompt', text: '' };
-	}
-
-	const slot = $derived<SlotMsg>(infoOverride ?? computedSlot);
-
-	// React to play resolutions: write to slot for a few seconds.
-	$effect(() => {
-		const msg = describeResolve();
-		// We trigger on changes in lastAction. The dependency comes from describeResolve reading game.lastAction.
-		if (msg) {
-			setOverride(msg, 3500);
-		}
+		if (parts.length === 0) return;
+		news = parts.join(' ');
+		const timer = setTimeout(() => (news = null), 3500);
+		return () => {
+			clearTimeout(timer);
+			news = null;
+		};
 	});
 
-	// When selection changes, clear card/royal overrides so the computed slot (which
-	// already describes the selected card) is what shows, not a stale hover preview.
-	$effect(() => {
-		// Read selected to register the dependency.
-		selected.length;
-		if (infoOverride?.kind === 'card' || infoOverride?.kind === 'royal') {
-			clearOverride();
-		}
-	});
-
-	function play() {
-		game.commitPlay();
-	}
-
-	function takeDamage() {
-		game.commitDamage(selected);
-		// Selection is owned by the store; clear local references via store API.
-	}
-
-	function autoPickDiscards() {
+	function autoPick() {
 		const ids = game.suggestedDiscards;
 		game.clearSelection();
 		for (const id of ids) game.toggleSelect(id);
 	}
 
-	function endTurnNoDamage() {
-		game.commitDamage([]);
+	function selectCard(c: CardType) {
+		if (!gs) return;
+		// Pressing a card that can't join swaps the selection to just that card.
+		if (!isAddable(c)) game.replaceSelection(c.id);
+		else game.toggleSelect(c.id);
 	}
 
-	// Header button doubles as "Concede" during a live game and "new game" once the run
-	// has resolved. A running game asks for confirmation before surrendering; a finished
-	// game just resets to the setup screen.
-	const headerButtonMode = $derived<'concede' | 'reset'>(
-		gs && (gs.phase === 'play' || gs.phase === 'damage') ? 'concede' : 'reset'
-	);
-
-	function headerButtonClick() {
-		if (headerButtonMode === 'reset') {
-			game.abandon();
-			return;
-		}
-		confirmNewGame = true;
-	}
-
-	function confirmAbandon() {
-		confirmNewGame = false;
-		// Concede transitions into the 'lost' phase so the player sees the Defeat overlay
-		// with the final damage math instead of being dumped back to setup.
+	function concede() {
+		closePanel();
 		game.concede();
 	}
 
-	function selectCard(c: CardType) {
+	/** The main action, shared by the button and Enter. */
+	function commit() {
 		if (!gs) return;
-		const isSel = selected.includes(c.id);
-		if (gs.phase === 'play' && !isSel && !isAddable(c)) {
-			// Clicking an invalid card swaps the selection to just this card.
-			game.replaceSelection(c.id);
-			return;
-		}
-		game.toggleSelect(c.id);
+		if (gs.phase === 'play' && combo?.ok) game.commitPlay();
+		else if (gs.phase === 'damage' && owed === 0) game.commitDamage([]);
+		else if (gs.phase === 'damage' && picked >= owed) game.commitDamage(selected);
 	}
 
-	// Keyboard shortcuts: digit keys 1..9 toggle the corresponding hand slot.
-	// Enter plays / discards. Escape clears selection.
+	// 1-9 pick a card, Enter or Space commits, Escape clears. Jesters handles 0, and an open
+	// Dialog keeps every key to itself.
 	function onKey(e: KeyboardEvent) {
-		if (!gs) return;
-		// Ignore keypresses while typing in inputs/textareas.
-		const target = e.target as HTMLElement | null;
-		if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-
-		// When the Jester confirmation dialog is showing, it owns all keyboard input —
-		// ignore everything here so we don't simultaneously clear selection, play a combo,
-		// etc., based on the same keystroke.
-		if (jesterOpen) return;
-		if (e.key === 'Escape') {
-			if (confirmNewGame) {
-				confirmNewGame = false;
-				return;
-			}
-			if (mobileSheet) {
-				mobileSheet = null;
-				return;
-			}
-			game.clearSelection();
-			return;
+		if (!gs || over) return;
+		if (e.key === 'Escape') return game.clearSelection();
+		if (e.key === 'Enter' || e.key === ' ') {
+			// Leave the key to a focused button, unless it's a card.
+			const el = e.target as HTMLElement | null;
+			if (el?.closest('button') && !el.closest('.hand')) return;
+			e.preventDefault();
+			return commit();
 		}
-		if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
-			if (gs.phase === 'play' && combo && combo.ok) {
-				e.preventDefault();
-				play();
-			} else if (gs.phase === 'damage') {
-				e.preventDefault();
-				if (damageOwed === 0) endTurnNoDamage();
-				else if (selectedSum >= damageOwed) takeDamage();
-			}
-			return;
-		}
-		// `0` is reserved for the Jester — JesterTray handles it (opens the confirmation
-		// dialog rather than activating directly so the player can't burn it accidentally).
-		if (e.key === '0') return;
-		const n = parseInt(e.key, 10);
-		if (Number.isFinite(n) && n >= 1 && n <= 9) {
-			const idx = n - 1;
-			if (idx < sortedHand.length) {
-				e.preventDefault();
-				selectCard(sortedHand[idx]);
-			}
+		const card = sortedHand[Number(e.key) - 1];
+		if (card) {
+			e.preventDefault();
+			selectCard(card);
 		}
 	}
-
-	onMount(() => {
-		window.addEventListener('keydown', onKey);
-		return () => window.removeEventListener('keydown', onKey);
-	});
 </script>
 
-{#if gs}
-	<div class="board-root bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-950 text-slate-100 flex flex-col">
-		<!-- Top bar -->
-		<header class="flex items-center justify-between px-3 sm:px-6 py-2 sm:py-3 border-b border-slate-800/60 gap-2">
-			<div class="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
-				<h1 class="font-bold tracking-tight text-base sm:text-lg">Paper Crowns</h1>
-				<div class="text-[11px] sm:text-xs text-slate-400 truncate flex items-center gap-1.5 sm:gap-2">
-					<span class="hidden sm:inline">Turn {gs.turn}</span><span class="sm:hidden">T{gs.turn}</span>
-					<span class="text-slate-600">·</span>
-					<Timer startedAt={gs.startedAt} endedAt={gs.endedAt} />
-					<span class="text-slate-600 hidden sm:inline">·</span>
-					<span class="hidden sm:inline">{gs.castleDeck.length + (gs.currentEnemy ? 1 : 0)} royal{gs.castleDeck.length === 0 ? '' : 's'} left</span>
-				</div>
+<svelte:window onkeydown={onKey} />
+
+{#snippet piles()}
+	{#if gs}
+		<Pile kind="tavern" cards={gs.tavernDeck} after={plan?.newTavernSize} onclick={() => (panel = 'tavern')} />
+		<Pile kind="discard" cards={gs.discardPile} after={plan?.newDiscardSize} onclick={() => (panel = 'discard')} />
+	{/if}
+{/snippet}
+
+{#if gs && over}
+	<Results
+		state={gs}
+		onPlayAgain={() => carry(() => game.startRun('normal'))}
+		onMenu={() => carry(game.abandon)}
+	/>
+{:else if gs}
+	<div class="board felt">
+		<header>
+			<div class="flex items-center gap-x-2.5 sm:gap-x-4 tabular-nums whitespace-nowrap">
+				<b>{royalsLeft} royal{royalsLeft === 1 ? '' : 's'} left</b>
+				<span class="text-felt-text">Turn {gs.turn}</span>
+				<span class="text-felt-text"><Timer startedAt={gs.startedAt} endedAt={gs.endedAt} /></span>
 			</div>
-			<div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-				<!-- Mobile: open Log/Legend sheet -->
-				<button
-					onclick={() => (mobileSheet = mobileSheet === 'legend' ? null : 'legend')}
-					class="md:hidden text-slate-400 hover:text-amber-300 w-8 h-8 rounded text-sm border border-slate-800/80 flex items-center justify-center"
-					aria-label="Show powers and rules"
-					title="Powers"
-				>
-					?
-				</button>
-				<button
-					onclick={() => (mobileSheet = mobileSheet === 'log' ? null : 'log')}
-					class="md:hidden text-slate-400 hover:text-amber-300 w-8 h-8 rounded text-sm border border-slate-800/80 flex items-center justify-center"
-					aria-label="Show log"
-					title="Log"
-				>
-					≡
-				</button>
-				<button
-					onclick={headerButtonClick}
-					class="whitespace-nowrap flex-shrink-0
-						md:text-xs md:underline-offset-2 md:hover:underline
-						w-8 h-8 md:w-auto md:h-auto rounded md:rounded-none border md:border-0 border-slate-800/80
-						flex items-center justify-center text-base md:text-xs
-						{headerButtonMode === 'concede'
-							? 'text-red-300 hover:text-red-200'
-							: 'text-slate-400 hover:text-amber-300'}"
-					aria-label={headerButtonMode === 'concede' ? 'Concede' : 'New game'}
-					title={headerButtonMode === 'concede' ? 'Concede' : 'New game'}
-				>
-					{#if headerButtonMode === 'concede'}
-						<span class="md:hidden" aria-hidden="true">⚑</span>
-						<span class="hidden md:inline">concede</span>
-					{:else}
-						<span class="md:hidden" aria-hidden="true">↻</span>
-						<span class="hidden md:inline">new game</span>
-					{/if}
-				</button>
-			</div>
+			<nav class="flex items-center gap-1 text-felt-text">
+				<button type="button" class="head-btn" onclick={() => (panel = 'powers')} aria-label="Suit powers">?</button>
+				<button type="button" class="head-btn lg:hidden" onclick={() => (panel = 'log')}>Log</button>
+				<button type="button" class="head-btn" onclick={() => (panel = 'concede')}>Concede</button>
+			</nav>
 		</header>
 
-		<!-- Mobile compact stats strip -->
-		<div class="md:hidden grid grid-cols-4 gap-1 px-2 py-1.5 border-b border-slate-800/40 text-[11px]">
-			<button
-				type="button"
-				onclick={() => (openPile = 'tavern')}
-				class="bg-slate-800/60 active:bg-slate-700 rounded px-2 py-1 text-left"
-			>
-				<div class="text-slate-400 leading-tight">Tavern ⊙</div>
-				<div class="text-base font-bold leading-tight">{gs.tavernDeck.length}</div>
-			</button>
-			<button
-				type="button"
-				onclick={() => (openPile = 'discard')}
-				class="bg-slate-800/60 active:bg-slate-700 rounded px-2 py-1 text-left"
-			>
-				<div class="text-slate-400 leading-tight">Discard ⊙</div>
-				<div class="text-base font-bold leading-tight">{gs.discardPile.length}</div>
-			</button>
-			<div class="bg-slate-800/60 rounded px-2 py-1">
-				<div class="text-slate-400 leading-tight">Hand</div>
-				<div class="text-base font-bold leading-tight">{gs.hand.length}/{gs.config.handSize}</div>
-			</div>
-			<div class="bg-slate-800/60 rounded px-2 py-1">
-				<div class="text-slate-400 leading-tight">Royals</div>
-				<div class="text-base font-bold leading-tight">{gs.castleDeck.length + (gs.currentEnemy ? 1 : 0)}</div>
-			</div>
-		</div>
-
-		<!-- Phase strip -->
-		<div class="py-2 sm:py-3 border-b border-slate-800/40">
-			<PhaseStrip phase={gs.phase} />
-		</div>
-
-		<!-- Persistent info slot — hint + card/royal description + resolve summary all live here -->
-		<div class="pt-2 sm:pt-3 pb-1 sm:pb-2">
-			<InfoSlot kind={slot.kind} text={slot.text} detail={slot.detail} />
-		</div>
-
-		<!-- Main play area -->
-		<main class="flex-1 flex flex-col md:flex-row min-h-0">
-			<!-- Phantom left spacer to balance the right-hand sidebar so the center column
-				 sits in the middle of the viewport on desktop. -->
-			<div class="hidden md:block w-72 flex-shrink-0" aria-hidden="true"></div>
-
-			<!-- Center column. The upper region scrolls when it has to; the action row and
-				 hand are pinned beneath it so they can never be pushed off the bottom. -->
-			<div class="flex-1 flex flex-col items-center px-2 py-2 sm:p-6 relative min-h-0">
-				<!-- End-state overlays sit on top of whatever was on the board so the player
-					 still sees the royal that beat them along with the damage math. They're
-					 fixed inset-0, so they stay out of the scroll region below rather than
-					 scrolling with it. -->
-				{#if gs.phase === 'won'}
-					<Victory state={gs} onNewGame={() => game.abandon()} />
-				{:else if gs.phase === 'lost'}
-					<Defeat state={gs} onNewGame={() => game.abandon()} />
-				{/if}
-
-				<!-- Everything above the hand. min-h-0 lets this shrink past its content and
-					 overflow-y-auto gives the content somewhere to go. Without both, the column
-					 overflowed and .board-root's overflow:hidden ate the hand — 161px of it at
-					 1280x800, with no scrollbar to reach it. -->
-				<div class="board-upper flex-1 min-h-0 w-full flex flex-col items-center justify-start gap-2 sm:gap-4 overflow-y-auto">
-					{#if gs.currentEnemy}
+		<main>
+			<div class="fight">
+				{#if gs.currentEnemy}
+					<div class="row">
 						<Royal
 							royal={gs.currentEnemy}
 							shield={game.shield}
 							immunityCancelled={gs.immunityCancelled}
-							onhover={(t) => {
-								// Hover/tap on the royal pushes its description into the info slot.
-								if (t) {
-									const m = describeRoyal();
-									if (m) setOverride(m, 6000);
-								} else if (infoOverride?.kind === 'royal') {
-									clearOverride();
-								}
-							}}
+							forecast={selected.length > 0 ? plan : null}
+							hit={gs.phase === 'damage' ? { owed, picked, have } : null}
 						/>
-					{/if}
-
-					<!-- Played cards this battle -->
-					{#if gs.playedThisBattle.length > 0}
-						<div class="flex flex-col items-center gap-0.5 sm:gap-1">
-							<div class="hidden sm:block text-xs text-slate-400 uppercase tracking-wider">Played this battle</div>
-							<div class="flex gap-1 flex-wrap justify-center max-w-[92vw] md:max-w-2xl">
-								{#each gs.playedThisBattle as c (c.id)}
-									<Card card={c} size="sm" disabled />
-								{/each}
-							</div>
-						</div>
-					{/if}
-
-					<!-- Forecast / damage meter — reserves height so the action row and hand
-						 don't reflow when a forecast appears or disappears mid-turn. The
-						 reservation is constant for a given viewport, so nothing jumps between
-						 turns; it just claims less on short screens, where 7.5rem of mostly
-						 empty space is the difference between fitting and not. -->
-					<div class="forecast-slot w-full px-1 sm:px-2 flex items-center">
-						{#if gs.phase === 'play' && fc && selected.length > 0}
-							<Forecast
-								forecast={fc}
-								currentShield={game.shield}
-								currentEnemyAtk={game.effectiveAttack}
-							/>
-						{:else if gs.phase === 'damage' && gs.currentEnemy}
-							<DamageMeter
-								owed={damageOwed}
-								selected={selectedSum}
-								baseAttack={baseAttack}
-								shield={game.shield}
-								canPay={game.canPay}
-							/>
-						{/if}
-					</div>
-				</div>
-
-				<!-- Action button + hand. flex-shrink-0 holds them at full height however little
-					 room is left; the scroll region above absorbs the squeeze instead. -->
-				<div class="flex-shrink-0 flex flex-col items-center gap-2 sm:gap-3 w-full pt-2 sm:pt-4">
-					<div class="flex items-center gap-2">
-						{#if game.shield > 0}
-							<div
-								class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-400/40 text-blue-200 text-sm font-semibold"
-								title="Shield blocks {game.shield} damage from the royal each turn this battle"
-								aria-label="Shield {game.shield}"
-							>
-								<span class="text-base leading-none">♠</span>
-								<span class="font-bold">{game.shield}</span>
+						{#if gs.playedThisBattle.length > 0}
+							<div class="played" inert aria-label="Played this battle">
+								{#each gs.playedThisBattle as c (c.id)}<div><Card card={c} /></div>{/each}
 							</div>
 						{/if}
-						{#if gs.phase === 'play'}
-							<button
-								onclick={play}
-								disabled={!combo || !combo.ok}
-								class="px-5 py-2 rounded-lg font-semibold transition-colors {combo && combo.ok
-									? 'bg-amber-400 hover:bg-amber-300 text-slate-900'
-									: 'bg-slate-800 text-slate-500 cursor-not-allowed'}"
-							>
-								Play
-							</button>
-						{:else if gs.phase === 'damage'}
-							{#if damageOwed === 0}
-								<button
-									onclick={endTurnNoDamage}
-									class="px-5 py-2 rounded-lg font-semibold bg-amber-400 hover:bg-amber-300 text-slate-900"
-								>
-									End turn
-								</button>
-							{:else if !game.canPay}
-								<button
-									onclick={() => game.concede()}
-									class="px-5 py-2 rounded-lg font-semibold bg-red-500 hover:bg-red-400 text-white"
-								>
-									Concede
-								</button>
-							{:else}
-								<button
-									onclick={autoPickDiscards}
-									class="px-3 py-2 rounded-lg text-sm bg-slate-800 hover:bg-slate-700 text-slate-200"
-								>
-									Auto-pick
-								</button>
-								<button
-									onclick={takeDamage}
-									disabled={selectedSum < damageOwed}
-									class="px-5 py-2 rounded-lg font-semibold transition-colors {selectedSum >= damageOwed
-										? 'bg-amber-400 hover:bg-amber-300 text-slate-900'
-										: 'bg-slate-800 text-slate-500 cursor-not-allowed'}"
-								>
-									Discard
-								</button>
-							{/if}
-						{:else if gs.phase === 'won' || gs.phase === 'lost'}
-							<button
-								onclick={() => game.abandon()}
-								class="px-5 py-2 rounded-lg font-semibold bg-amber-400 hover:bg-amber-300 text-slate-900"
-							>
-								New game
-							</button>
-						{/if}
-						<!-- Hand size — sits to the right of the action button so the count is
-							 visible at the moment the player is choosing what to play. Top stats
-							 strip is far enough away that you'd lose your eyeline. -->
-						<div class="flex items-baseline gap-1 text-xs text-slate-400 ml-1" aria-label="Hand size">
-							<span class="font-bold text-slate-200 text-base leading-none">{gs.hand.length}</span>
-							<span class="leading-none">/ {gs.config.handSize}</span>
-						</div>
 					</div>
+				{/if}
 
-					<div class="w-full md:w-auto relative">
-						<!-- Hand container: horizontal scroll on overflow. pt-5 leaves room for both
-							 the -translate-y-2 lift on selected cards AND the tutorial recommendation
-							 pulse halo (overflow-x-auto clips overflow-y too per CSS spec, so any
-							 box-shadow extending above the cards needs to fit in this padding). -->
-						<div class="flex items-end gap-2 sm:gap-3 justify-start md:justify-center pt-5 pb-2 sm:pt-5 sm:pb-8 overflow-x-auto md:overflow-visible px-3 md:px-0 scroll-smooth hand-scroll snap-x">
-							{#if sortedHand.length === 0 && (gs.phase === 'play' || gs.phase === 'damage') && gs.jestersRemaining > 0}
-								<!-- Empty-hand placeholder. We replace the hand row with a Jester-shaped slot
-									 because an invisible empty area gave players no signal about what to do
-									 next when they ran out of cards but still had a Jester to spend. -->
-								<div class="flex flex-col items-center gap-2 mx-auto">
-									<button
-										type="button"
-										onclick={() => (jesterOpen = true)}
-										aria-label="Hand empty — use a Jester to deal a fresh hand"
-										class="empty-jester-card w-16 h-24 sm:w-20 sm:h-28 rounded-lg shadow-md font-semibold cursor-pointer relative bg-gradient-to-br from-purple-500 to-pink-500 text-white"
-									>
-										<div class="absolute top-1 left-1 text-[10px] font-bold tracking-wide">JEST</div>
-										<div class="absolute bottom-1 right-1 text-[10px] font-bold tracking-wide rotate-180">JEST</div>
-										<div class="absolute inset-0 flex items-center justify-center text-amber-200">
-											<JesterIcon size="2.25rem" />
-										</div>
-									</button>
-									<div class="text-xs text-slate-300 text-center max-w-[14rem]">
-										Hand is empty. Tap to use a Jester and deal a fresh hand.
-									</div>
-								</div>
-							{:else}
-								{#each sortedHand as c, i (c.id)}
-									{@const isSel = selected.includes(c.id)}
-									{@const inactive = gs.phase === 'play' && !isAddable(c)}
-									<div class="flex flex-col items-center gap-1 flex-shrink-0 snap-start">
-										<Card
-											card={c}
-											selected={isSel}
-											disabled={gs.phase !== 'play' && gs.phase !== 'damage'}
-											dim={inactive}
-											suppressed={c.suit !== null &&
-												c.suit === suppressedSuit &&
-												c.rank !== 'JESTER'}
-											emphasis={!isSel && recommendedSet().has(c.id)
-											? 'recommend'
-											: !isSel && suggestedSet.has(c.id)
-												? 'suggest'
-												: null}
-											onclick={() => selectCard(c)}
-											onhover={(t) => {
-												// Hover/long-press on a hand card writes its description into the info slot.
-												if (t) setOverride(describeCard(c), 5000);
-												else if (infoOverride?.kind === 'card') clearOverride();
-											}}
-										/>
-										{#if i < 9}
-											<kbd
-												class="hidden md:block text-[10px] font-mono px-1.5 py-0.5 rounded border {isSel
-													? 'border-amber-400/70 text-amber-300'
-													: 'border-slate-700 text-slate-500'}"
-											>
-												{i + 1}
-											</kbd>
-										{/if}
-									</div>
-								{/each}
-							{/if}
-						</div>
-					</div>
+				<!-- News, card explanations and tips take turns in the gap above the hand. -->
+				<div class="gap-tip">
+					{#if news}
+						<div class="slip slip-in news" role="status">{news}</div>
+					{:else if cardHint}
+						<div class="slip slip-in px-4 py-2 text-sm text-center" role="status">{cardHint}</div>
+					{:else}
+						<Tutorial />
+					{/if}
 				</div>
 			</div>
 
-			<!-- Sidebar: deck counts + log (desktop only) -->
-			<aside class="hidden md:flex w-72 border-l border-slate-800/60 p-4 flex-col gap-4 bg-slate-950/40">
-				<div class="grid grid-cols-2 gap-2 text-xs">
-					<button
-						type="button"
-						onclick={() => (openPile = 'tavern')}
-						class="bg-slate-800/60 hover:bg-slate-800 rounded p-2 text-left cursor-pointer transition-colors"
-						title="Peek at the tavern (unordered)"
-					>
-						<div class="text-slate-400 flex items-center gap-1">
-							<span>Tavern</span>
-							<span class="text-slate-500">⊙</span>
+			<div class="yours">
+				{#if needsJester}
+					<div class="flex flex-col items-center gap-2 pb-4">
+						<div class="flex items-center gap-5">
+							{#if sortedHand.length > 0}
+								<div class="spent-hand flex" inert>
+									{#each sortedHand as c (c.id)}<div><Card card={c} dim /></div>{/each}
+								</div>
+								<span class="text-2xl text-felt-text" aria-hidden="true">→</span>
+							{/if}
+							<button type="button" class="rescue" onclick={() => game.activateJester()} aria-label="Play a Jester for a new hand">
+								<JesterFace />
+							</button>
 						</div>
-						<div class="text-xl font-bold">{gs.tavernDeck.length}</div>
-					</button>
-					<button
-						type="button"
-						onclick={() => (openPile = 'discard')}
-						class="bg-slate-800/60 hover:bg-slate-800 rounded p-2 text-left cursor-pointer transition-colors"
-						title="View the discard pile"
-					>
-						<div class="text-slate-400 flex items-center gap-1">
-							<span>Discard</span>
-							<span class="text-slate-500">⊙</span>
-						</div>
-						<div class="text-xl font-bold">{gs.discardPile.length}</div>
-					</button>
-					<div class="bg-slate-800/60 rounded p-2">
-						<div class="text-slate-400">Hand</div>
-						<div class="text-xl font-bold">{gs.hand.length} / {gs.config.handSize}</div>
+						<b class="text-center">{gs.hand.length === 0 ? 'Out of cards. ' : ''}Play a Jester for a new hand</b>
+						<button type="button" class="text-sm text-felt-text underline p-1" onclick={() => (panel = 'concede')}>
+							concede
+						</button>
 					</div>
-					<div class="bg-slate-800/60 rounded p-2">
-						<div class="text-slate-400">Royals left</div>
-						<div class="text-xl font-bold">{gs.castleDeck.length + (gs.currentEnemy ? 1 : 0)}</div>
+				{:else}
+					<div class="actions">
+						{#if gs.phase === 'play'}
+							<button type="button" class="btn btn-go" onclick={commit} disabled={!combo?.ok}>Play</button>
+						{:else if gs.phase === 'damage' && owed === 0}
+							<button type="button" class="btn btn-go" onclick={commit}>End turn</button>
+						{:else if gs.phase === 'damage'}
+							<button
+								type="button"
+								class="btn btn-quiet"
+								onclick={autoPick}
+								onpointerenter={(e) => (previewing = e.pointerType !== 'touch')}
+								onpointerleave={() => (previewing = false)}
+								onfocus={(e) => (previewing = e.currentTarget.matches(':focus-visible'))}
+								onblur={() => (previewing = false)}
+							>Auto-pick</button>
+							<button type="button" class="btn btn-go" onclick={commit} disabled={picked < owed}>Discard</button>
+						{/if}
+						<span class="hand-count text-sm text-felt-text tabular-nums">
+							Hand <b class="text-white">{gs.hand.length}{#if plan?.combo.ok && plan.newHandSize !== gs.hand.length}{' '}→ {plan.newHandSize}{/if}</b>/{gs.config.handSize}
+						</span>
 					</div>
-				</div>
 
-				<Legend />
+					<div class="hand">
+						{#each sortedHand as c, i (c.id)}
+							<div class="slot">
+								<Card
+									card={c}
+									selected={selected.includes(c.id)}
+												dim={!isAddable(c)}
+									blocked={c.suit === blockedSuit}
+									emphasis={recommended.includes(c.id) ? 'recommend' : suggested.includes(c.id) ? 'suggest' : null}
+									onclick={() => selectCard(c)}
+									onhint={(on) => (asked = on ? c : asked?.id === c.id ? null : asked)}
+								/>
+								<kbd class="key">{i + 1}</kbd>
+							</div>
+						{/each}
+					</div>
 
+					<Jesters />
+				{/if}
+			</div>
+
+			<aside>
+				<div class="piles">{@render piles()}</div>
 				<Log entries={gs.log} />
 			</aside>
 		</main>
 
-		<Tutorial />
-		<JesterTray bind:open={jesterOpen} />
-
-		<!-- Mobile slide-up sheet for log / legend -->
-		{#if mobileSheet}
-			<!-- svelte-ignore a11y_click_events_have_key_events -->
-			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<div
-				class="md:hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm"
-				onclick={() => (mobileSheet = null)}
-			></div>
-			<div
-				class="md:hidden fixed inset-x-0 bottom-0 z-50 max-h-[70vh] bg-slate-900 border-t border-slate-700 rounded-t-2xl p-4 shadow-2xl flex flex-col gap-3 sheet-up"
-			>
-				<div class="flex items-center justify-between">
-					<div class="text-base font-bold text-amber-300 capitalize">
-						{mobileSheet === 'log' ? 'Log' : 'Powers & rules'}
-					</div>
-					<button
-						type="button"
-						onclick={() => (mobileSheet = null)}
-						class="text-slate-400 hover:text-slate-100 text-xl leading-none px-2"
-						aria-label="Close"
-					>
-						✕
-					</button>
-				</div>
-				<div class="flex-1 overflow-y-auto min-h-0 flex flex-col gap-3">
-					{#if mobileSheet === 'legend'}
-						<Legend />
-					{:else}
-						<Log entries={gs.log} />
-					{/if}
-				</div>
-			</div>
-		{/if}
-
-		{#if confirmNewGame}
-			<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-			<div
-				class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="confirm-new-game-title"
-				tabindex="-1"
-				onclick={() => (confirmNewGame = false)}
-			>
-				<!-- svelte-ignore a11y_click_events_have_key_events -->
-				<div
-					class="max-w-sm w-full bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-2xl flex flex-col gap-4"
-					onclick={(e) => e.stopPropagation()}
-					role="presentation"
-				>
-					<div>
-						<div id="confirm-new-game-title" class="text-lg font-bold text-amber-300">Concede this run?</div>
-						<div class="text-sm text-slate-300 mt-1">
-							You'll surrender on turn {gs.turn} with {gs.castleDeck.length + (gs.currentEnemy ? 1 : 0)} royal{gs.castleDeck.length === 0 ? '' : 's'} remaining.
-						</div>
-					</div>
-					<div class="flex gap-2 justify-end">
-						<button
-							type="button"
-							onclick={() => (confirmNewGame = false)}
-							class="px-4 py-2 rounded-lg text-sm bg-slate-800 hover:bg-slate-700 text-slate-200"
-						>
-							Cancel
-						</button>
-						<button
-							type="button"
-							onclick={confirmAbandon}
-							class="px-4 py-2 rounded-lg text-sm bg-red-500 hover:bg-red-400 text-white font-semibold"
-						>
-							Concede
-						</button>
-					</div>
-				</div>
-			</div>
-		{/if}
-
-		{#if openPile === 'tavern'}
-			<PilePeek
-				title="Tavern deck"
-				cards={gs.tavernDeck}
-				sorted
-				hint="What's left in the draw pile, in arbitrary order. Actual draw order is hidden."
-				onclose={() => (openPile = null)}
-			/>
-		{:else if openPile === 'discard'}
-			<PilePeek
-				title="Discard pile"
-				cards={gs.discardPile}
-				hint="Most recent on top. ♥ heal returns cards from the top of this pile."
-				onclose={() => (openPile = null)}
-			/>
+		{#if panel === 'tavern'}
+			<PilePeek kind="tavern" cards={gs.tavernDeck} onclose={closePanel} />
+		{:else if panel === 'discard'}
+			<PilePeek kind="discard" cards={gs.discardPile} onclose={closePanel} />
+		{:else if panel === 'powers'}
+			<Dialog title="Suit powers" bare onclose={closePanel}><Legend /></Dialog>
+		{:else if panel === 'log'}
+			<Dialog title="Log" onclose={closePanel}><Log entries={gs.log} paper /></Dialog>
+		{:else if panel === 'concede'}
+			<Dialog title="Concede this run?" dismiss="Keep playing" onclose={closePanel}>
+				<p>Turn {gs.turn}, {royalsLeft} royal{royalsLeft === 1 ? '' : 's'} left.</p>
+				{#snippet actions()}
+					<button type="button" class="btn btn-red" onclick={concede}>Concede</button>
+				{/snippet}
+			</Dialog>
 		{/if}
 	</div>
 {/if}
 
 <style>
-	/* On tall-enough mobile/desktop screens, lock to a single viewport so the play
-	   surface never scrolls. Very short screens (e.g. iPhone SE landscape) fall back
-	   to natural height and allow page scroll. */
-	:global(.board-root) {
-		min-height: 100dvh;
+	/* One screen, never scrolled, down to 375x667 phones and 1280x720 laptops. The royal is the
+	   part that gives way when the window is short. */
+	.board {
+		--rw: clamp(5.25rem, 14dvh, max(8rem, 22vw));
+		--hand: clamp(4rem, min(10vw, 9dvh), 6rem);
+		height: 100dvh;
+		min-height: 20rem;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
 	}
-	@media (min-height: 700px) {
-		:global(.board-root) {
-			height: 100dvh;
-			overflow: hidden;
+	header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0.4rem 0.6rem 0.4rem 0.9rem;
+		font-size: 0.875rem;
+	}
+	.head-btn {
+		min-width: 2.25rem;
+		padding: 0.4rem 0.45rem;
+		border-radius: 0.4rem;
+	}
+	.head-btn:hover {
+		background: rgb(0 0 0 / 0.25);
+		color: white;
+	}
+	main {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.fight {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+	.news {
+		padding: 0.35rem 0.9rem;
+		font-size: 0.875rem;
+		text-align: center;
+	}
+	.row {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.6rem;
+		width: 100%;
+	}
+	/* Overlapped: they matter as a count of what you've spent, not card by card. */
+	.played {
+		--cw: 2.4rem;
+		display: flex;
+		max-width: 88%;
+		padding-right: 1.4rem;
+	}
+	.played > div {
+		flex: 0 1 1.5rem;
+		min-width: 0.6rem;
+	}
+	.gap-tip {
+		position: absolute;
+		z-index: 15;
+		bottom: 0;
+		left: 0.6rem;
+		right: 0.6rem;
+		display: flex;
+		justify-content: center;
+		pointer-events: none;
+	}
+	.gap-tip > :global(*) {
+		pointer-events: auto;
+	}
+
+	.yours {
+		position: relative;
+		width: 100%;
+		max-width: 52rem;
+		margin: 0 auto;
+		padding: 0.6rem 0.6rem calc(0.9rem + env(safe-area-inset-bottom, 0px));
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		min-height: 3.5rem;
+		/* Clear of the Jesters, which share this row. */
+		padding-left: 3.6rem;
+	}
+	.hand-count {
+		margin-left: 0.4rem;
+	}
+	/* The whole hand always shows. Slots shrink as it fills and each card overlaps the one before,
+	   leaving its corner clear. The last slot keeps a full card's width. */
+	.hand {
+		--cw: var(--hand);
+		display: flex;
+		justify-content: center;
+		padding-top: 1.1rem;
+		min-height: calc(var(--hand) * 1.5 + 1.1rem);
+	}
+	.slot {
+		flex: 0 1 calc(var(--hand) + 0.6rem);
+		min-width: 0;
+	}
+	.slot > :global(.key) {
+		position: relative;
+		left: calc((var(--cw) - 100%) / 2);
+	}
+	.slot:last-child {
+		flex: 0 0 var(--hand);
+	}
+	:global(.key) {
+		display: none;
+	}
+	.yours :global(.jesters) {
+		--cw: 2.3rem;
+		position: absolute;
+		left: 0.6rem;
+		top: 0.4rem;
+	}
+	.yours :global(.jesters > * + *) {
+		margin-left: -1.4rem;
+	}
+	.spent-hand {
+		--cw: 3.25rem;
+	}
+	.spent-hand > div {
+		flex: 0 1 2rem;
+		min-width: 0;
+	}
+	.spent-hand > div:last-child {
+		flex: 0 0 3.25rem;
+	}
+	.rescue {
+		--cw: 5rem;
+		border-radius: 0.7rem;
+		box-shadow:
+			0 0 0 4px #ffb900,
+			0 0 26px rgb(255 185 0 / 0.55);
+	}
+
+	/* Phones: the piles sit either side of the royal. */
+	aside {
+		--cw: 2.75rem;
+		position: absolute;
+		top: 2.5rem;
+		left: 0;
+		right: 0;
+		pointer-events: none;
+	}
+	.piles {
+		display: flex;
+		justify-content: space-between;
+		max-width: 30rem;
+		margin: 0 auto;
+		padding: 0 0.9rem;
+	}
+	.piles :global(button) {
+		pointer-events: auto;
+	}
+	aside > :global(.log) {
+		display: none;
+	}
+
+	@media (min-width: 64rem) {
+		.board {
+			--rw: clamp(7.5rem, 20dvh, 13rem);
+			--hand: clamp(4rem, 10dvh, 5.75rem);
+		}
+		header {
+			padding: 0.6rem 1.25rem;
+		}
+		.head-btn {
+			padding: 0.4rem 0.6rem;
+		}
+		.actions {
+			padding-left: 0;
+		}
+		main {
+			display: grid;
+			grid-template-columns: 14rem minmax(0, 1fr) 14rem;
+			grid-template-rows: minmax(0, 1fr) auto;
+		}
+		.fight {
+			grid-area: 1 / 2;
+		}
+		.yours {
+			grid-area: 2 / 2;
+			max-width: none;
+		}
+		.played {
+			--cw: 3.4rem;
+			position: absolute;
+			left: calc(50% + var(--rw) / 2 + 1.75rem);
+			top: calc(var(--rw) * 0.75);
+			width: min(15rem, calc(50% - var(--rw) / 2 - 1.75rem));
+			max-width: none;
+			padding-right: 2.2rem;
+		}
+		.yours :global(.jesters) {
+			--cw: var(--hand);
+			left: auto;
+			right: calc(100% + 0.5rem);
+			top: auto;
+			bottom: 0.9rem;
+			gap: 0.6rem;
+			align-items: flex-start;
+		}
+		.yours :global(.jesters > * + *) {
+			margin-left: 0;
+		}
+		:global(.key) {
+			display: block;
+			/* Drawn as a key, so the 0 under the Jesters can't be read as a count. */
+			width: 1.35rem;
+			margin: 0.45rem auto 0;
+			border: 1px solid rgb(255 255 255 / 0.22);
+			border-bottom-width: 2px;
+			border-radius: 0.25rem;
+			font-size: 0.6875rem;
+			line-height: 1.25;
+			text-align: center;
+			color: var(--color-felt-text);
+		}
+		aside {
+			--cw: 4.5rem;
+			position: static;
+			grid-area: 1 / 3 / 3;
+			display: flex;
+			flex-direction: column;
+			gap: 1.25rem;
+			min-height: 0;
+			padding: 1.25rem 1.25rem 1.25rem 0;
+			pointer-events: auto;
+		}
+		.piles {
+			justify-content: space-around;
+			width: 100%;
+			padding: 0;
+		}
+		aside > :global(.log) {
+			display: flex;
 		}
 	}
 
-	/* The forecast/damage slot holds space so the action row and hand don't shift when
-	   a forecast appears mid-turn. Reserving 7.5rem of usually-empty space costs more
-	   than it's worth on a short viewport, so the reservation scales with height rather
-	   than width — it stays constant while you play, which is what stops the reflow. */
-	:global(.forecast-slot) {
-		min-height: 4rem;
-	}
-	@media (min-height: 900px) {
-		:global(.forecast-slot) {
-			min-height: 7.5rem;
+	/* A phone on its side: the royal on the left, everything of yours on the right. */
+	@media (max-height: 30rem) and (min-aspect-ratio: 1 / 1) {
+		.board {
+			--rw: 5rem;
+			--hand: 4rem;
 		}
-	}
-
-	/* Matches .hand-scroll so a squeezed board doesn't sprout a heavy default scrollbar. */
-	:global(.board-upper) {
-		scrollbar-width: thin;
-		scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
-	}
-	:global(.board-upper::-webkit-scrollbar) {
-		width: 4px;
-	}
-	:global(.board-upper::-webkit-scrollbar-thumb) {
-		background: rgba(148, 163, 184, 0.3);
-		border-radius: 2px;
-	}
-
-	@keyframes sheet-up {
-		from {
-			transform: translateY(100%);
+		header {
+			padding-block: 0.1rem;
 		}
-		to {
-			transform: translateY(0);
+		main {
+			display: grid;
+			grid-template-columns: 15rem minmax(0, 1fr);
+			grid-template-rows: minmax(0, 1fr) auto;
 		}
-	}
-	:global(.sheet-up) {
-		animation: sheet-up 0.2s ease-out;
-	}
-
-	/* Slim, dark scrollbar for hand on mobile so it doesn't dominate visually */
-	:global(.hand-scroll) {
-		scrollbar-width: thin;
-		scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
-	}
-	:global(.hand-scroll::-webkit-scrollbar) {
-		height: 4px;
-	}
-	:global(.hand-scroll::-webkit-scrollbar-thumb) {
-		background: rgba(148, 163, 184, 0.3);
-		border-radius: 2px;
+		.fight {
+			position: static;
+			grid-area: 1 / 1 / 3;
+		}
+		.yours {
+			grid-area: 2 / 2;
+			max-width: none;
+			padding-bottom: 0.6rem;
+		}
+		.played {
+			--cw: 2rem;
+		}
+		.gap-tip {
+			left: 14.5rem;
+			right: 10.5rem;
+			bottom: calc(var(--hand) * 1.5 + 5.6rem);
+		}
+		aside {
+			--cw: 2.6rem;
+			position: static;
+			grid-area: 1 / 2;
+			padding: 0;
+		}
+		.piles {
+			justify-content: flex-end;
+			gap: 1.25rem;
+			max-width: none;
+			padding: 0.5rem 1rem 0;
+		}
+		aside > :global(.log) {
+			display: none;
+		}
 	}
 </style>
