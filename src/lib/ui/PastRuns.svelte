@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { dailyNumber } from '#lib/daily.js';
-	import { describeRun, formatDuration, tierFor, type GameRecord } from '#lib/history.js';
+	import { describeRun, type GameRecord } from '#lib/history.js';
 	import Crown from './Crown.svelte';
 	import Dialog from './Dialog.svelte';
 	import RoyalFace from './RoyalFace.svelte';
+	import RunSheet from './RunSheet.svelte';
 	import ShareButton from './ShareButton.svelte';
 
 	interface Props {
@@ -13,11 +14,8 @@
 	let { history }: Props = $props();
 
 	const SHOWN = 14;
-	const TOTAL_ROYALS = 12;
 	const SUIT_GLYPH = { hearts: '♥', diamonds: '♦', clubs: '♣', spades: '♠' } as const;
-	const TIER_TEXT = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' } as const;
 	const SHORT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
-	const LONG = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
 	const newestFirst = $derived([...history].reverse());
 	const splay = $derived(newestFirst.slice(0, SHOWN));
@@ -30,7 +28,6 @@
 	/** Runs saved before the last royal was kept still say how far they got: Jacks, Queens, Kings. */
 	const rankReached = (r: GameRecord) =>
 		r.lastRoyal?.rank ?? (r.royalsDefeated < 4 ? 'J' : r.royalsDefeated < 8 ? 'Q' : 'K');
-	const jesterText = (n: number) => (n === 0 ? 'no Jesters used' : n === 1 ? 'one Jester used' : `${n} Jesters used`);
 	const enemyTag = (r: GameRecord) =>
 		r.lastRoyal ? `${r.lastRoyal.rank}${SUIT_GLYPH[r.lastRoyal.suit]}` : undefined;
 </script>
@@ -62,38 +59,39 @@
 </div>
 
 {#if run && open !== null}
-	{@const tier = tierFor(run)}
-	<Dialog title={describeRun(run)} onclose={() => (open = null)}>
-		<div class="flex gap-5 items-center">
-			<div style="--cw: 6rem" class="shrink-0">{@render face(run)}</div>
-			<div class="space-y-2">
-				<p class="text-felt-text">
-					{LONG.format(run.completedAt)}{#if dailyLabel(run)}<br />{dailyLabel(run)}{#if run.attemptCount > 1}, attempt {run.attemptCount}{/if}{/if}
-				</p>
-				<!-- A win's title already gives its turns. -->
-				<p>{run.outcome === 'won' ? '' : `${run.turns} turns in `}{formatDuration(run.elapsedMs)}, {jesterText(run.jestersUsed)}.</p>
-				{#if tier}<p><b class="text-amber-200">{TIER_TEXT[tier]} victory</b></p>{/if}
-				{#if run.tutorial}<p class="text-felt-text">Played with the tutorial.</p>{/if}
-			</div>
-		</div>
-		<div class="mt-5">
-			<div class="grid grid-cols-12 gap-1" aria-hidden="true">
-				{#each { length: TOTAL_ROYALS }, i (i)}
-					<span class:opacity-20={i >= run.royalsDefeated} class:grayscale={i >= run.royalsDefeated}><Crown /></span>
-				{/each}
-			</div>
-			<p class="mt-1.5">{run.royalsDefeated} of {TOTAL_ROYALS} crowns taken</p>
+	<Dialog title={describeRun(run)} bare onclose={() => (open = null)}>
+		<div class="pulled">
+			<div class="card">{@render face(run)}</div>
+			<RunSheet record={run} dated />
 		</div>
 		{#snippet actions()}
 			<!-- Newest first, so "older" goes up the list. -->
 			<button type="button" class="btn btn-quiet" disabled={open === newestFirst.length - 1} onclick={() => open !== null && open++}>← Older</button>
-			<button type="button" class="btn btn-quiet mr-auto" disabled={open === 0} onclick={() => open !== null && open--}>Newer →</button>
+			<button type="button" class="btn btn-quiet" disabled={open === 0} onclick={() => open !== null && open--}>Newer →</button>
 			<ShareButton record={run} lastEnemy={enemyTag(run)} />
 		{/snippet}
 	</Dialog>
 {/if}
 
 <style>
+	/* The card you picked, and its score sheet. */
+	.pulled {
+		--cw: clamp(4.5rem, 13dvh, 6rem);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 1rem;
+	}
+	.pulled .card {
+		rotate: -4deg;
+	}
+	@media (min-aspect-ratio: 1 / 1) {
+		.pulled {
+			--cw: clamp(6rem, 20dvh, 9rem);
+			flex-direction: row;
+			gap: 2rem;
+		}
+	}
 	.splay {
 		position: absolute;
 		left: 0;

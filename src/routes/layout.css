@@ -42,6 +42,19 @@ button:disabled {
 		color: var(--color-ink);
 		border-radius: 3px;
 		box-shadow: 0 3px 10px rgb(0 0 0 / 0.45);
+		text-wrap: balance;
+	}
+
+	/* A bigger piece of the same paper, ruled in red like the tuck box. */
+	.sheet {
+		padding: 1.35rem 1.5rem 1.25rem;
+		background: var(--color-paper);
+		color: var(--color-ink);
+		border-radius: 3px;
+		box-shadow:
+			0 12px 30px rgb(0 0 0 / 0.5),
+			inset 0 0 0 6px var(--color-paper),
+			inset 0 0 0 7.5px #b3283a;
 	}
 
 	.btn {

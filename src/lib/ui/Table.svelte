@@ -2,13 +2,15 @@
 	import { carry } from '#lib/carry.js';
 	import { dailyNumber, loadDailyAttempt, todayKey } from '#lib/daily.js';
 	import { newGame } from '#lib/engine/index.js';
-	import { describeRun, loadHistory, royalName, summarize } from '#lib/history.js';
+	import { loadHistory, royalName, summarize } from '#lib/history.js';
 	import { game } from '#lib/store.svelte.js';
 	import Crown from './Crown.svelte';
+	import Deck from './Deck.svelte';
 	import Dialog from './Dialog.svelte';
 	import JesterFace from './JesterFace.svelte';
 	import PastRuns from './PastRuns.svelte';
 	import RoyalFace from './RoyalFace.svelte';
+	import RunSheet from './RunSheet.svelte';
 	import ShareButton from './ShareButton.svelte';
 	import Wordmark from './Wordmark.svelte';
 
@@ -47,7 +49,7 @@
 			<p>Twelve royals.<br />Don't die.</p>
 		</div>
 
-		<button type="button" class="rules" class:first={firstTime} onclick={() => carry(() => game.startRun('tutorial'))}>
+		<button type="button" class={['rules', { first: firstTime }]} onclick={() => carry(() => game.startRun('tutorial'))}>
 			<b>How to play</b>
 			<i></i><i></i><i></i><i class="w-3/5"></i>
 		</button>
@@ -63,18 +65,16 @@
 			<div style="view-transition-name: jester-1"><JesterFace /></div>
 		</div>
 
-		<button type="button" class="deck main" class:first={!firstTime} onclick={() => carry(() => game.startRun('normal', seed))}>
-			<span class="card-back"></span><span class="card-back"></span><span class="card-back top"></span>
-			<span class="band">Begin</span>
-		</button>
+		<div class="main">
+			<Deck go first={!firstTime} onclick={() => carry(() => game.startRun('normal', seed))}>Begin</Deck>
+		</div>
 
-		<button type="button" class="deck daily" onclick={playDaily}>
-			<span class="card-back"></span><span class="card-back"></span><span class="card-back"></span>
-			<span class="band">
+		<div class="daily">
+			<Deck onclick={playDaily}>
 				<b>Daily {daily}</b><br />
 				{#if dailyRun}{dailyRun.outcome === 'won' ? 'Won' : `${dailyRun.royalsDefeated} of 12 crowns`}{:else}{today}{/if}
-			</span>
-		</button>
+			</Deck>
+		</div>
 
 		{#if summary.wins > 0}
 			<p class="wins"><b>{summary.wins} win{summary.wins === 1 ? '' : 's'}</b><br />best {summary.bestTurns} turns</p>
@@ -94,12 +94,14 @@
 </main>
 
 {#if askingDaily && attempt}
-	<Dialog title="Daily {daily}" onclose={() => (askingDaily = false)}>
+	<Dialog title="Daily {daily}" bare={!!dailyRun} onclose={() => (askingDaily = false)}>
 		{#if dailyRun}
-			<p>{describeRun(dailyRun)}, {dailyRun.royalsDefeated} of 12 crowns taken.</p>
-			<p class="mt-2 text-felt-text">
-				Playing again replaces this result, and your share text will say it was attempt {attempt.attemptCount + 1}.
-			</p>
+			<div class="finished">
+				<RunSheet record={dailyRun} />
+				<p class="slip again">
+					Playing again replaces this result, and your share text will say it was attempt {attempt.attemptCount + 1}.
+				</p>
+			</div>
 		{:else}
 			<p>You started today's daily and didn't finish. Starting over counts as attempt {attempt.attemptCount + 1}.</p>
 		{/if}
@@ -111,6 +113,25 @@
 {/if}
 
 <style>
+	.again {
+		max-width: 21rem;
+		margin: 0.9rem auto 0;
+		padding: 0.55rem 1rem;
+		text-align: center;
+	}
+	/* No room underneath on a phone held sideways. */
+	@media (max-height: 30rem) {
+		.finished {
+			display: flex;
+			align-items: center;
+			gap: 1.25rem;
+			margin-block: -0.7rem;
+		}
+		.again {
+			max-width: 14rem;
+			margin: 0;
+		}
+	}
 	/* Laid out on a fixed scene measured in --u, so the table keeps its arrangement and only its size
 	   changes. Text has a floor, because scaled-down text stops being readable. */
 	.tabletop {
@@ -213,9 +234,8 @@
 	.rules i:not(:last-child) {
 		width: 100%;
 	}
-	/* The one to press: Begin, or the rule card on a first visit. */
-	.rules.first,
-	.main.first .top {
+	/* The one to press on a first visit. After that it's Begin. */
+	.rules.first {
 		outline: calc(4 * var(--u)) solid #ffb900;
 	}
 
@@ -262,56 +282,19 @@
 		rotate: 23deg;
 	}
 
-	.deck {
-		width: var(--cw);
-		height: calc(var(--cw) * 1.5);
-	}
-	.deck > .card-back {
-		position: absolute;
-		inset: 0;
-	}
-	.deck > .card-back:nth-child(1) {
-		translate: calc(-9 * var(--u)) calc(9 * var(--u));
-	}
-	.deck > .card-back:nth-child(2) {
-		translate: calc(-5 * var(--u)) calc(5 * var(--u));
-	}
 	.main {
 		--cw: calc(156 * var(--u));
+		--band: max(18px, calc(31 * var(--u)));
 		left: calc(472 * var(--u));
 		top: calc(296 * var(--u));
 		view-transition-name: tavern;
 	}
-	.band {
-		position: absolute;
-		left: -4%;
-		right: -4%;
-		top: 50%;
-		transform: translateY(-50%);
-		border-radius: 3px;
-		box-shadow: 0 3px 8px rgb(0 0 0 / 0.45);
-		text-align: center;
-	}
-	.main .band {
-		padding: calc(13 * var(--u)) 0;
-		font-size: max(18px, calc(31 * var(--u)));
-		font-weight: 700;
-		line-height: 1.15;
-		background: #ffb900;
-		color: #1f1300;
-	}
 	.daily {
 		--cw: calc(120 * var(--u));
+		--band: max(11px, calc(14 * var(--u)));
 		left: calc(764 * var(--u));
 		top: calc(322 * var(--u));
 		rotate: 4deg;
-	}
-	.daily .band {
-		padding: calc(10 * var(--u)) 0;
-		font-size: max(11px, calc(14 * var(--u)));
-		line-height: 1.25;
-		background: var(--color-paper);
-		color: var(--color-ink);
 	}
 	.daily b {
 		font-size: max(13px, calc(19 * var(--u)));
@@ -395,21 +378,14 @@
 		}
 		.main {
 			--cw: calc(118 * var(--u));
+			--band: calc(26 * var(--u));
 			left: calc(134 * var(--u));
 			top: calc(262 * var(--u));
-		}
-		.main .band {
-			font-size: calc(26 * var(--u));
 		}
 		.daily {
 			--cw: calc(86 * var(--u));
 			left: calc(282 * var(--u));
 			top: calc(272 * var(--u));
-		}
-		.daily .band {
-			left: -8%;
-			right: -8%;
-			padding: calc(7 * var(--u)) 0;
 		}
 		.wins {
 			left: 0;

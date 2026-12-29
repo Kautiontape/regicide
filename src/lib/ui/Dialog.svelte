@@ -4,15 +4,15 @@
 	interface Props {
 		title: string;
 		onclose: () => void;
-		/** Wider panel, for looking through a pile. */
-		wide?: boolean;
+		/** What the way out is called. */
+		dismiss?: string;
+		/** The contents are objects of their own (cards, a score sheet), so don't put them on paper. */
+		bare?: boolean;
 		children: Snippet;
-		/** Buttons, right-aligned. Mark the one Enter should press with data-autofocus. */
+		/** Buttons after the way out. Mark the one Enter should press with data-autofocus. */
 		actions?: Snippet;
 	}
-	let { title, onclose, wide = false, children, actions }: Props = $props();
-
-	const titleId = $props.id();
+	let { title, onclose, dismiss = 'Close', bare = false, children, actions }: Props = $props();
 
 	/** Move focus in on open and hand it back on close. */
 	function focusInside(panel: HTMLElement) {
@@ -31,37 +31,82 @@
 			onclose();
 		}
 	}
+	/** Pressing the table beside what's held up puts it down. */
+	function onBackdrop(e: MouseEvent) {
+		if ((e.target as HTMLElement).hasAttribute('data-backdrop')) onclose();
+	}
 </script>
 
 <svelte:window onkeydowncapture={onKey} />
 
+<!-- Held up over the table, with the buttons under it. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div
-	class="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center sm:p-6"
-	onclick={(e) => e.target === e.currentTarget && onclose()}
->
-	<div
-		{@attach focusInside}
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby={titleId}
-		tabindex="-1"
-		class="dialog-in w-full {wide ? 'sm:max-w-3xl' : 'sm:max-w-md'} max-h-[85dvh] flex flex-col gap-4 rounded-t-2xl sm:rounded-2xl bg-felt-panel p-5 sm:p-6 shadow-2xl outline-none"
-	>
-		<div class="flex items-start justify-between gap-4">
-			<h2 id={titleId} class="text-lg font-bold text-amber-200">{title}</h2>
-			<button
-				type="button"
-				onclick={onclose}
-				aria-label="Close"
-				class="-m-2 p-2 leading-none text-xl text-felt-text hover:text-white"
-			>
-				✕
-			</button>
+<div class="backdrop" data-backdrop onclick={onBackdrop}>
+	<div {@attach focusInside} role="dialog" aria-modal="true" aria-label={title} tabindex="-1" class="held dialog-in" data-backdrop>
+		<div class={['holding', { sheet: !bare, bare }]}>
+			{#if !bare}<h2>{title}</h2>{/if}
+			{@render children()}
 		</div>
-		<div class="min-h-0 overflow-y-auto text-sm text-slate-100 leading-snug">{@render children()}</div>
-		{#if actions}
-			<div class="flex flex-wrap gap-2 justify-end">{@render actions()}</div>
-		{/if}
+		<div class="buttons" data-backdrop>
+			<button type="button" class="btn btn-quiet" onclick={onclose}>{dismiss}</button>
+			{@render actions?.()}
+		</div>
 	</div>
 </div>
+
+<style>
+	.backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 50;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0.9rem;
+		background: rgb(2 22 18 / 0.86);
+	}
+	.held {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 1.1rem;
+		max-width: 100%;
+		max-height: 100%;
+		outline: none;
+	}
+	.holding {
+		min-height: 0;
+		max-width: 100%;
+		overflow-y: auto;
+		font-size: 0.875rem;
+		line-height: 1.4;
+	}
+	.holding.sheet {
+		width: 25rem;
+	}
+	/* Room for tilted cards, crowns and shadows inside the scrolling box. */
+	.holding.bare {
+		padding: 1rem 0.5rem;
+	}
+	h2 {
+		margin-bottom: 0.5rem;
+		font-size: 1.25rem;
+		font-weight: 700;
+		line-height: 1.2;
+	}
+	.buttons {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.5rem;
+	}
+	.buttons :global(.btn-quiet) {
+		background: #0d4a3d;
+	}
+	.buttons :global(.btn-quiet:hover) {
+		background: #135c4c;
+	}
+	.buttons :global(.btn:disabled) {
+		opacity: 0.45;
+	}
+</style>

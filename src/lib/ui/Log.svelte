@@ -3,8 +3,10 @@
 
 	interface Props {
 		entries: LogEntry[];
+		/** Written on a sheet instead of on the felt, so in ink. */
+		paper?: boolean;
 	}
-	let { entries }: Props = $props();
+	let { entries, paper = false }: Props = $props();
 
 	const recent = $derived(entries.slice(-30).reverse());
 
@@ -38,12 +40,19 @@
 		lose: 'text-red-400',
 		jester: 'text-purple-300'
 	};
+	const INK: Partial<Record<LogEntry['kind'], string>> = {
+		damage: 'text-red-700',
+		lose: 'text-red-700',
+		shield: 'text-blue-700',
+		defeat: 'font-bold text-ink',
+		win: 'font-bold text-ink'
+	};
 </script>
 
 <div class="log flex-1 min-h-0 flex flex-col overflow-hidden">
 	<div class="lines flex-1 overflow-y-auto text-xs space-y-1 pr-1 pb-6">
 		{#each recent as e}
-			<div class="flex gap-2 {COLOR[e.kind] ?? 'text-slate-200'}">
+			<div class="flex gap-2 {(paper ? INK : COLOR)[e.kind] ?? (paper ? 'text-ink' : 'text-slate-200')}">
 				<span class="opacity-70 w-4 text-center">{ICON[e.kind]}</span>
 				<span class="flex-1 leading-snug first-letter:uppercase">{words(e)}</span>
 			</div>

@@ -17,7 +17,7 @@
 </script>
 
 <button type="button" class="pile" {onclick} aria-label="Look through the {label.toLowerCase()}, {cards.length} cards">
-	<span class="stack" class:carried={kind === 'tavern'}>
+	<span class={['stack', { carried: kind === 'tavern' }]}>
 		{#if cards.length === 0}
 			<span class="empty"></span>
 		{:else if kind === 'tavern'}

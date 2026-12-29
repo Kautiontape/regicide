@@ -92,15 +92,13 @@
 	oncontextmenu={(e) => e.preventDefault()}
 	onfocus={onFocus}
 	onblur={() => onhint?.(false)}
-	class="playing-card {isRed ? 'text-red-600' : 'text-slate-900'} {emphasis ?? ''}"
-	class:selected
-	class:dim={dim && !selected}
+	class={['playing-card', isRed ? 'text-red-600' : 'text-slate-900', emphasis, { selected, dim: dim && !selected }]}
 	{disabled}
 	aria-pressed={selected}
 	aria-label="{card.rank} of {card.suit}{blocked ? ', power blocked' : ''}"
 >
 	<span class="corner">{card.rank}<br />{glyph}</span>
-	<span class="pip" class:blocked>{glyph}</span>
+	<span class={['pip', { blocked }]}>{glyph}</span>
 	<span class="corner flip">{card.rank}<br />{glyph}</span>
 </button>
 

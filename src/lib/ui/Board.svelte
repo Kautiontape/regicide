@@ -5,7 +5,6 @@
 	import { game } from '#lib/store.svelte.js';
 	import { tutorialAdvice } from '#lib/tutorial.js';
 	import Card from './Card.svelte';
-	import Defeat from './Defeat.svelte';
 	import Dialog from './Dialog.svelte';
 	import JesterFace from './JesterFace.svelte';
 	import Jesters from './Jesters.svelte';
@@ -13,10 +12,10 @@
 	import Log from './Log.svelte';
 	import Pile from './Pile.svelte';
 	import PilePeek from './PilePeek.svelte';
+	import Results from './Results.svelte';
 	import Royal from './Royal.svelte';
 	import Timer from './Timer.svelte';
 	import Tutorial from './Tutorial.svelte';
-	import Victory from './Victory.svelte';
 
 	const gs = $derived(game.state);
 	const selected = $derived(game.selected);
@@ -167,7 +166,13 @@
 	{/if}
 {/snippet}
 
-{#if gs}
+{#if gs && over}
+	<Results
+		state={gs}
+		onPlayAgain={() => carry(() => game.startRun('normal'))}
+		onMenu={() => carry(game.abandon)}
+	/>
+{:else if gs}
 	<div class="board felt">
 		<header>
 			<div class="flex items-center gap-x-2.5 sm:gap-x-4 tabular-nums whitespace-nowrap">
@@ -203,7 +208,7 @@
 
 				<!-- News, card explanations and tips take turns in the gap above the hand. -->
 				<div class="gap-tip">
-					{#if news && !over}
+					{#if news}
 						<div class="slip slip-in news" role="status">{news}</div>
 					{:else if cardHint}
 						<div class="slip slip-in px-4 py-2 text-sm text-center" role="status">{cardHint}</div>
@@ -261,8 +266,7 @@
 								<Card
 									card={c}
 									selected={selected.includes(c.id)}
-									disabled={over}
-									dim={!isAddable(c)}
+												dim={!isAddable(c)}
 									blocked={c.suit === blockedSuit}
 									emphasis={recommended.includes(c.id) ? 'recommend' : suggested.includes(c.id) ? 'suggest' : null}
 									onclick={() => selectCard(c)}
@@ -283,25 +287,18 @@
 			</aside>
 		</main>
 
-		{#if gs.phase === 'won'}
-			<Victory state={gs} onPlayAgain={() => game.startRun('normal')} onMenu={() => carry(game.abandon)} />
-		{:else if gs.phase === 'lost'}
-			<Defeat state={gs} onPlayAgain={() => game.startRun('normal')} onMenu={() => carry(game.abandon)} />
-		{/if}
-
 		{#if panel === 'tavern'}
 			<PilePeek kind="tavern" cards={gs.tavernDeck} onclose={closePanel} />
 		{:else if panel === 'discard'}
 			<PilePeek kind="discard" cards={gs.discardPile} onclose={closePanel} />
 		{:else if panel === 'powers'}
-			<Dialog title="Suit powers" onclose={closePanel}><Legend /></Dialog>
+			<Dialog title="Suit powers" bare onclose={closePanel}><Legend /></Dialog>
 		{:else if panel === 'log'}
-			<Dialog title="Log" onclose={closePanel}><Log entries={gs.log} /></Dialog>
+			<Dialog title="Log" onclose={closePanel}><Log entries={gs.log} paper /></Dialog>
 		{:else if panel === 'concede'}
-			<Dialog title="Concede this run?" onclose={closePanel}>
+			<Dialog title="Concede this run?" dismiss="Keep playing" onclose={closePanel}>
 				<p>Turn {gs.turn}, {royalsLeft} royal{royalsLeft === 1 ? '' : 's'} left.</p>
 				{#snippet actions()}
-					<button type="button" class="btn btn-quiet" data-autofocus onclick={closePanel}>Keep playing</button>
 					<button type="button" class="btn btn-red" onclick={concede}>Concede</button>
 				{/snippet}
 			</Dialog>

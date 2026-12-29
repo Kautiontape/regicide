@@ -13,12 +13,16 @@ deals from it. If something can be a card, a pile, or a slip of paper on that ta
 | Slip of paper | Laid across the royal when there is something to know: what the selected cards will do, or what the hit costs. Gone when there isn't. |
 | Tavern and discard | Real piles. Press one to look through it. |
 | Jesters | Whole cards. A used one lies face down. |
-| Past runs | A splay of cards along the bottom of the menu. Hover lifts one, pressing it opens it. |
+| Past runs | A splay of cards along the bottom of the menu. Hover lifts one, pressing it pulls out its score sheet. |
+| Score sheet | Filled in when a run ends. The same sheet comes back from past runs and a finished daily. A win is stamped with its seal. |
+| The table at the end | The royal that ended the run, with the fatal hit written across it, or uncrowned if it was the last. The next deck is already there, banded "Play again". |
 
 ## Rules
 - **Show it when it matters, over what it's about.** Don't reserve space for a panel that is usually empty. The
   forecast changes the royal's own health bar and attack, not a copy of them somewhere else.
 - **Nothing in play scrolls or hides**, from 375x667 phones and 1280x720 laptops up. The whole hand always shows.
+- **Pop-ups are things held up over the table**, not panels: a pile is spread out, the Jester is the card, suit powers are
+  four cards. Words alone go on a sheet of paper. The buttons sit under it, on the table.
 - Hand size and royals left are always visible, as small text.
 - The biggest thing to press is the best thing left to do. Never Concede while a Jester remains.
 - A mark on a card says exactly what is off. Struck suit: the power is blocked, the card still hits. Dimmed card:
@@ -35,7 +39,7 @@ deals from it. If something can be a card, a pile, or a slip of paper on that ta
 | Purple and pink | Jesters, and nothing else |
 
 ## Type
-The wordmark is drawn (Bowlby One, stored as outlines, so no font file ships). Everything else is the system sans.
+The wordmark and the score sheet's headings are drawn (Bowlby One, stored as outlines, so no font file ships). Everything else is the system sans.
 Numbers that change use tabular figures. Nothing under 11px.
 
 ## Motion

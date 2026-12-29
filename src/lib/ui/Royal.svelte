@@ -59,7 +59,7 @@
 					{#if hit.have < hit.owed}
 						<span class="big">You only have <b class="text-red-700">{hit.have}</b></span>
 					{:else}
-						<span class="big" class:text-emerald-700={hit.picked >= hit.owed}>
+						<span class={['big', { 'text-emerald-700': hit.picked >= hit.owed }]}>
 							<b>{hit.picked}</b> of {hit.owed} covered
 						</span>
 					{/if}
@@ -73,7 +73,7 @@
 					<b class="text-red-700">{plan.damage}</b> damage{#if plan.defeated}<b class="kills">{plan.defeated.exact ? '★ EXACT' : 'KILLS'}</b>{/if}
 				</span>
 				{#each plan.powers as p (p.suit)}
-					<span class:line-through={p.suppressed} class:opacity-60={p.suppressed}>{p.summary}</span>
+					<span class={{ 'line-through opacity-60': p.suppressed }}>{p.summary}</span>
 				{/each}
 			</div>
 		{:else if asked}

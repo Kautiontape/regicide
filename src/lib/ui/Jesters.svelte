@@ -50,19 +50,35 @@
 {/if}
 
 {#if asking && gs}
-	<Dialog title="Play a Jester?" onclose={() => (asking = false)}>
-		<p>Discard your whole hand and draw up to {gs.config.handSize} new cards.</p>
-		<p class="mt-2 text-felt-text">
-			You have {remaining} of {gs.config.jesters} left. The royal stays immune to its suit.
-		</p>
+	<Dialog title="Play a Jester?" bare dismiss="Cancel" onclose={() => (asking = false)}>
+		<div class="held-up">
+			<JesterFace />
+			<p class="slip">
+				<b>Discard your whole hand and draw up to {gs.config.handSize} new cards.</b><br />
+				{remaining} of {gs.config.jesters} left. The royal's immunity stays.
+			</p>
+		</div>
 		{#snippet actions()}
-			<button type="button" class="btn btn-quiet" onclick={() => (asking = false)}>Cancel</button>
 			<button type="button" class="btn btn-go" data-autofocus onclick={use}>Play Jester</button>
 		{/snippet}
 	</Dialog>
 {/if}
 
 <style>
+	.held-up {
+		--cw: clamp(7rem, 24dvh, 11rem);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+	.held-up p {
+		position: relative;
+		max-width: 20rem;
+		margin-top: -2.6rem;
+		padding: 0.6rem 1rem;
+		text-align: center;
+		rotate: -1.5deg;
+	}
 	.jester-card {
 		transition: transform 0.12s;
 	}

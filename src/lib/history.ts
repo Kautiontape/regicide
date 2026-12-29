@@ -141,7 +141,7 @@ function statsFromLog(log: LogEntry[]) {
 }
 
 /** Pure projection of a completed (or finished-but-unrecorded) GameState into a GameRecord.
- *  Used both by recordCompletedGame and by the Victory/Defeat overlays so they can hand a
+ *  Used both by recordCompletedGame and by Results, so it can hand a
  *  fully-formed record to the share button without re-deriving any of the math themselves. */
 export function buildRecord(state: GameState, attemptCount = 1): GameRecord {
 	const completedAt = state.endedAt ?? Date.now();
