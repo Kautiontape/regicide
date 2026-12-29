@@ -122,6 +122,12 @@ const art = [
 	],
 	['press/social.png', 1200, 630, 1, 'felt', around(1) + openBox(404, 378, 1.27)],
 	['press/cover-wide.png', 1920, 1080, 1, 'felt', around(1.6) + openBox(625, 648, 2.16)],
+	// 21:9, where the cards have room to lie clear of the box and each other.
+	[
+		'press/cover-21x9.png', 1260, 540, 2, 'felt',
+		`${card('7', 's', 150, at(24, 300, -24))}${card('10', 'd', 150, at(96, 42, -14))}${cardBack(150, at(262, 236, 11))}
+		${jester(150, at(872, 226, -9))}${jester(150, at(968, 36, 14))}${card('A', 'c', 150, at(1066, 282, 21))}${openBox(454, 326, 1.09)}`
+	],
 	['press/logo.png', 1900, 340, 1, 'none', `<div class="abs" style="left:24px;top:82px;width:380px;rotate:-6deg">${crownBack}<div class="fill">${crownFront}</div></div><div class="abs" style="left:440px;top:112px">${oneLine(1420, '#d97706')}</div>`]
 ];
 

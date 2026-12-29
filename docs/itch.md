@@ -183,9 +183,9 @@ The page is the same table as the game, so it is one flat green with no panel ed
 | Links | `#ffcf4d` |
 | Buttons | `#ffb900`, dark text |
 | Body font | Lato |
-| Heading font | Bowlby One, if it's offered |
+| Heading font | Bowlby One |
 | Banner | `docs/banner.png`. Transparent, so it sits on the table |
-| Game embed background | `#052c23`, with `docs/frame.png` centred and not repeated, if it takes an image |
+| Game embed background | `#052c23`, with `docs/frame.png` centred and not repeated |
 
 `docs/frame.png` puts a deck in the exact middle, so itch's "Run game" button becomes the band round it. That only
 works while the embed is 1280 x 720. itch's own buttons cover the top right of the banner, so nothing there matters.
@@ -223,12 +223,18 @@ link cards, anywhere asking for a logo.
 |---|---|---|
 | `press/social.png` | `og:image`. The 1.91:1 card Twitter, Facebook, Slack and Discord crop to | 1200x630 |
 | `press/cover-wide.png` | 16:9 key image | 1920x1080 |
+| `press/cover-21x9.png` | itch's wide cover, for front-page featuring | 2520x1080 |
 | `press/logo.png` | Transparent horizontal logo, one file for any background | 1900x340 |
 | `press/favicon.svg` | Copy of the app's icon, source for every raster icon beside it | 32x32 |
 | `press/favicon.ico` | Bundles 16, 32 and 48 | — |
 | `press/favicon-32.png`, `-180`, `-192`, `-512`, `apple-touch-icon.png` | Whatever size a form demands | — |
 
-Nothing serves any of this. The icon browsers show is the bundled
+itch takes three of these under Metadata, Promo images, which is a separate
+page from Edit game and easy to forget: `social.png` as the social media image
+(it wins over the cover in link previews), `cover-21x9.png` as the wide cover and
+`logo.png` as the logo.
+
+The site itself serves none of this. The icon browsers show is the bundled
 `src/lib/assets/favicon.svg`, and `press/src/favicon.svg` is a copy of it, so
 change one and change the other.
 
