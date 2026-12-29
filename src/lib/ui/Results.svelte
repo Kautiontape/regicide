@@ -2,8 +2,8 @@
 	import { loadDailyAttempt } from '#lib/daily.js';
 	import type { GameState, Royal } from '#lib/engine/index.js';
 	import { buildRecord } from '#lib/history.js';
-	import Crown from './Crown.svelte';
 	import Deck from './Deck.svelte';
+	import PaperCrown from './PaperCrown.svelte';
 	import RoyalFace from './RoyalFace.svelte';
 	import RunSheet from './RunSheet.svelte';
 	import ShareButton from './ShareButton.svelte';
@@ -69,7 +69,7 @@
 		<div class="end">
 			<div class="royal"><RoyalFace rank={royal.rank as Royal['rank']} suit={royal.suit!} crowned={!won} /></div>
 			{#if won}
-				<div class="fallen"><Crown /></div>
+				<div class="fallen"><PaperCrown part="back" /><div><PaperCrown part="front" /></div></div>
 			{:else if record.lossReason === 'overwhelmed'}
 				<p class="slip blow">
 					Hits for <b class="text-red-700">{state.currentEnemy?.attack}</b>
@@ -110,7 +110,7 @@
 	.end {
 		--cw: var(--rw);
 		position: relative;
-		padding-top: calc(var(--rw) * 0.42);
+		padding-top: calc(var(--rw) * 0.32);
 	}
 	.royal {
 		view-transition-name: royal;
@@ -118,11 +118,15 @@
 	/* Knocked off, and lying beside the card. */
 	.fallen {
 		position: absolute;
-		width: 62%;
-		right: -48%;
+		width: 84%;
+		right: -68%;
 		bottom: 2%;
 		rotate: 24deg;
 		filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.4));
+	}
+	.fallen > div {
+		position: absolute;
+		inset: 0;
 	}
 	.end:has(.fallen) {
 		padding-top: 0;
@@ -200,6 +204,9 @@
 		}
 		.results {
 			gap: 1.75rem;
+		}
+		.end:has(.fallen) {
+			margin-right: calc(var(--rw) * 0.62);
 		}
 		/* The slip is wider than the card here. */
 		.end:has(.blow) {

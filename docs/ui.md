@@ -6,10 +6,10 @@ deals from it. If something can be a card, a pile, or a slip of paper on that ta
 ## Objects
 | Object | Does |
 |---|---|
-| Tuck box | The title. It appears on the menu only. |
+| Tuck box | The title. A real card box, printed like the card backs, open and empty because the cards are on the table. It appears on the menu only. |
 | Deck with a band | Begin. The other banded deck is the daily, and it is **always** on the table, first visit included. |
 | Rule card | Starts the tutorial. In play, tutorial tips are small rule cards. |
-| Paper crown | Worn by a royal until it is beaten. Crowns taken are the measure of a run. |
+| Paper crown | Worn by a royal until it is beaten, then lying on the table. Small, and tipped over the card's top right corner, clear of the rank and suit. The corner is inside it: the back rim goes behind the card and the band crosses in front. Never lay the flat crown on something as if it were worn; that one is for print and tallies. Crowns taken are the measure of a run. |
 | Slip of paper | Laid across the royal when there is something to know: what the selected cards will do, or what the hit costs. Gone when there isn't. |
 | Tavern and discard | Real piles. Press one to look through it. |
 | Jesters | Whole cards. A used one lies face down. |

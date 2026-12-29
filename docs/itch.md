@@ -143,44 +143,64 @@ normal for itch embeds and worth a line in the description if anyone asks.
 
 ## Copy
 
-Tagline:
+Short description, shown under the cover when browsing:
 
-> Solo. Twelve royals. One deck. An unofficial adaptation of Regicide.
+> Beat twelve royals with the rest of the deck. An unofficial solo adaptation of Regicide.
 
 Description:
 
-> Twelve royals stand between you and an empty castle deck. You get a standard
-> 52-card deck and nobody to help.
+> Beat four Jacks, then four Queens, then four Kings, using the other forty cards in the deck.
 >
-> Play a card to attack. Its suit fires a power — hearts shuffle the discard
-> back under the tavern, diamonds draw, clubs double the damage, spades blunt
-> the royal's attack for the rest of the fight. Then the royal hits back, and
-> you pay for it in cards out of your hand.
+> A card hits for its number, and its suit does something too:
 >
-> Royals are immune to their own suit, so the power you want is usually the one
-> you can't use. Two Jesters are your only outs: each one dumps your hand and
-> deals a fresh eight. Win without spending either for a Gold victory.
+> - ♥ puts that many discards back under your deck
+> - ♦ draws that many cards
+> - ♣ doubles the hit
+> - ♠ takes that much off the royal's attack until it dies
 >
-> There's a daily challenge too — same deal for everyone, with a spoiler-free
-> result you can paste anywhere.
+> If the royal lives, it hits back, and you pay in cards from your hand. If you can't pay, you lose. Royals are immune
+> to the power of their own suit.
 >
-> Paper Crowns is an unofficial solo adaptation of Regicide, designed by Paul
-> Abrahams and published by Badgers from Mars. It isn't affiliated with them.
-> The physical game is better than this one — go buy a copy.
+> You also have two Jesters. Each one throws away your hand and deals you eight new cards. Win without using either and
+> you get the gold seal.
+>
+> The daily deals everyone the same deck.
+>
+> Paper Crowns is an unofficial solo adaptation of Regicide, designed by Paul Abrahams and published by Badgers from
+> Mars. It isn't affiliated with them. The physical game is better than this one. Go buy a copy if you enjoy this.
 
 Keep the last paragraph. It's the credit, the disclaimer and the thing that
 makes the tagline's use of the name obviously a reference.
+
+## Theme
+
+The page is the same table as the game, so it is one flat green with no panel edges.
+
+| Setting | Value |
+|---|---|
+| Background and content background | `#052c23` |
+| Text | `#e7f0ec` |
+| Links | `#ffcf4d` |
+| Buttons | `#ffb900`, dark text |
+| Body font | Lato |
+| Heading font | Bowlby One, if it's offered |
+| Banner | `docs/banner.png`. Transparent, so it sits on the table |
+| Game embed background | `#052c23`, with `docs/frame.png` centred and not repeated, if it takes an image |
+
+`docs/frame.png` puts a deck in the exact middle, so itch's "Run game" button becomes the band round it. That only
+works while the embed is 1280 x 720. itch's own buttons cover the top right of the banner, so nothing there matters.
 
 ## Assets
 
 | File | Use | Size |
 |---|---|---|
-| `cover.png` (repo root) | Cover image, already the size itch wants | 630x500 |
+| `cover.png` (repo root) | Cover image: twice the 630x500 itch asks for, to stay sharp | 1260x1000 |
+| `docs/banner.png` | Page banner | 2560x500 |
+| `docs/frame.png` | Behind "Run game" | 1280x720 |
 | `docs/screenshot.png` | Turn 30 against a King, with a card picked that kills it | 1600x1000 |
-| `docs/guidance.png` | The tutorial explaining shields as the first hit lands | 1600x1000 |
 | `docs/menu.png` | The table before the deal | 1600x1000 |
+| `docs/guidance.png` | The tutorial explaining shields as the first hit lands | 1600x1000 |
 | `docs/victory.png` | A silver win, with its score sheet | 1600x1000 |
-| `docs/banner.png` | Page banner | 1860x465 |
 
 Upload order matters a little: itch shows them in the order given and the first
 does the most work. `screenshot.png`, `menu.png`, `guidance.png`, `victory.png`
@@ -208,17 +228,19 @@ link cards, anywhere asking for a logo.
 | `press/favicon.ico` | Bundles 16, 32 and 48 | — |
 | `press/favicon-32.png`, `-180`, `-192`, `-512`, `apple-touch-icon.png` | Whatever size a form demands | — |
 
-`press/src/*.svg` are the sources. Nothing serves any of this — the icon
-browsers show is the bundled `src/lib/assets/favicon.svg`, and
-`press/src/favicon.svg` is a copy of it, so change one and change the other.
+Nothing serves any of this. The icon browsers show is the bundled
+`src/lib/assets/favicon.svg`, and `press/src/favicon.svg` is a copy of it, so
+change one and change the other.
 
-Re-render after editing a source:
+The pictures, `cover.png`, `docs/banner.png` and `docs/frame.png` are drawn by
+one script from the game's own crown, wordmark and cards, so they can't drift
+away from it. It needs `chromium` and Noto Sans, and takes a name to do just one:
 
-    rsvg-convert -w 1900 -h 340  press/src/logo.svg       -o press/logo.png
-    rsvg-convert -w 1200 -h 630  press/src/social.svg     -o press/social.png
-    rsvg-convert -w 1920 -h 1080 press/src/cover-wide.svg -o press/cover-wide.png
-    rsvg-convert -w 630  -h 500  press/src/cover.svg      -o cover.png
-    rsvg-convert -w 1860 -h 465  press/src/banner.svg     -o docs/banner.png
+    node press/src/art.mjs
+    node press/src/art.mjs cover.png
+
+The icons come from the favicon:
+
     for s in 32 180 192 512; do rsvg-convert -w $s -h $s press/src/favicon.svg -o press/favicon-$s.png; done
     cp press/favicon-180.png press/apple-touch-icon.png
     magick press/favicon-512.png -define icon:auto-resize=48,32,16 press/favicon.ico
@@ -227,6 +249,6 @@ The logo is one file rather than light and dark variants, because the forms
 asking for it overlay it on backgrounds they choose and accept a single upload.
 Its wordmark is `#d97706`: 3.19:1 on white and 6.59:1 on black, clearing the 3:1
 large type needs on both. The app's brighter `#fbbf24` manages 12.58:1 on black
-but 1.67:1 on white, so it can't carry a wordmark that lands on either — it stays on
-the crown, which survives low contrast because it has a dark keyline and is a
-shape rather than a word.
+but 1.67:1 on white, so it can't carry a wordmark that lands on either. It stays on
+the crown, which survives low contrast because it is shaded and is a shape
+rather than a word.

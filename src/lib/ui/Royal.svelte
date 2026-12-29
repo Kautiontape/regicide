@@ -115,7 +115,7 @@
 <style>
 	.royal {
 		/* Room for the crown. */
-		margin-top: calc(var(--rw) * 0.46);
+		margin-top: calc(var(--rw) * 0.32);
 		view-transition-name: royal;
 	}
 	.note {

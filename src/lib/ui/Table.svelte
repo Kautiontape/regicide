@@ -4,7 +4,6 @@
 	import { newGame } from '#lib/engine/index.js';
 	import { loadHistory, royalName, summarize } from '#lib/history.js';
 	import { game } from '#lib/store.svelte.js';
-	import Crown from './Crown.svelte';
 	import Deck from './Deck.svelte';
 	import Dialog from './Dialog.svelte';
 	import JesterFace from './JesterFace.svelte';
@@ -12,7 +11,7 @@
 	import RoyalFace from './RoyalFace.svelte';
 	import RunSheet from './RunSheet.svelte';
 	import ShareButton from './ShareButton.svelte';
-	import Wordmark from './Wordmark.svelte';
+	import TuckBox from './TuckBox.svelte';
 
 	const history = loadHistory();
 	const summary = summarize(history);
@@ -43,11 +42,7 @@
 
 <main class="tabletop felt">
 	<div class="scene">
-		<div class="box">
-			<div class="box-crown"><Crown /></div>
-			<h1 class="w-[84%]"><Wordmark /></h1>
-			<p>Twelve royals.<br />Don't die.</p>
-		</div>
+		<div class="box"><TuckBox /></div>
 
 		<button type="button" class={['rules', { first: firstTime }]} onclick={() => carry(() => game.startRun('tutorial'))}>
 			<b>How to play</b>
@@ -158,41 +153,10 @@
 	}
 
 	.box {
-		left: calc(86 * var(--u));
-		top: calc(74 * var(--u));
-		width: calc(204 * var(--u));
-		height: calc(302 * var(--u));
-		rotate: -7deg;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: calc(12 * var(--u));
-		color: var(--color-ink);
-		background: linear-gradient(90deg, #ece3cf, var(--color-paper) 8% 92%, #ddd2ba);
-		box-shadow:
-			0 12px 26px rgb(0 0 0 / 0.5),
-			inset 0 0 0 calc(7 * var(--u)) var(--color-paper),
-			inset 0 0 0 calc(9 * var(--u)) #b3283a;
-		border-radius: 3px;
-	}
-	/* The thumb notch in the lid. */
-	.box::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		left: 32%;
-		right: 32%;
-		height: 6%;
-		background: #b9ac8c;
-		border-radius: 0 0 99px 99px;
-	}
-	.box-crown {
-		width: 46%;
-	}
-	.box p {
-		font-size: max(11px, calc(15 * var(--u)));
-		text-align: center;
+		--bw: calc(196 * var(--u));
+		left: calc(82 * var(--u));
+		top: calc(112 * var(--u));
+		rotate: -5deg;
 	}
 
 	button {
@@ -336,12 +300,9 @@
 			height: calc(720 * var(--u));
 		}
 		.box {
-			left: calc(22 * var(--u));
-			top: calc(24 * var(--u));
-			width: calc(140 * var(--u));
-			height: calc(206 * var(--u));
-			gap: calc(7 * var(--u));
-			rotate: -5deg;
+			--bw: calc(126 * var(--u));
+			left: calc(37 * var(--u));
+			top: calc(60 * var(--u));
 		}
 		.royal {
 			--cw: calc(84 * var(--u));

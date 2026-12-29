@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Suit } from '#lib/engine/index.js';
-	import Crown from './Crown.svelte';
+	import { WORN } from './paper-crown.js';
+	import PaperCrown from './PaperCrown.svelte';
 
 	interface Props {
 		rank: 'J' | 'Q' | 'K';
@@ -16,19 +17,27 @@
 	const isRed = $derived(suit === 'hearts' || suit === 'diamonds');
 </script>
 
-<div class="face {isRed ? 'text-red-600 border-red-200' : 'text-slate-900 border-slate-300'}">
-	<span class="corner">{rank}<br />{glyph}</span>
-	<span class="middle"><span class="pip">{glyph}</span><span class="name">{NAME[rank]}</span></span>
-	<span class="corner flip">{rank}<br />{glyph}</span>
-	{#if crowned}<div class="crown"><Crown /></div>{/if}
+<div class="wearer">
+	{#if crowned}<div class="crown" style={WORN}><PaperCrown part="back" /></div>{/if}
+	<div class="face {isRed ? 'text-red-600 border-red-200' : 'text-slate-900 border-slate-300'}">
+		<span class="corner">{rank}<br />{glyph}</span>
+		<span class="middle"><span class="pip">{glyph}</span><span class="name">{NAME[rank]}</span></span>
+		<span class="corner flip">{rank}<br />{glyph}</span>
+	</div>
+	{#if crowned}<div class="crown front" style={WORN}><PaperCrown part="front" /></div>{/if}
 </div>
 
 <style>
 	/* Sized by --cw, like Card. */
-	.face {
+	.wearer {
 		position: relative;
 		width: var(--cw);
 		height: calc(var(--cw) * 1.5);
+	}
+	.face {
+		position: relative;
+		width: 100%;
+		height: 100%;
 		border-radius: calc(var(--cw) * 0.08);
 		border-width: max(2px, calc(var(--cw) * 0.025));
 		background: white;
@@ -67,12 +76,12 @@
 		margin-top: 6%;
 		font-size: max(11px, calc(var(--cw) * 0.105));
 	}
+	/* The card's corner is inside the crown, so the two halves share one place either side of it. */
 	.crown {
-		position: absolute;
-		width: 62%;
-		left: 19%;
-		bottom: 95%;
-		rotate: -4deg;
-		filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
+		pointer-events: none;
+	}
+	/* Its shadow on the card. */
+	.front {
+		filter: drop-shadow(0 calc(var(--cw) * 0.02) calc(var(--cw) * 0.018) rgb(60 25 0 / 0.45));
 	}
 </style>
