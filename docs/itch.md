@@ -29,16 +29,21 @@ worse trade than an old name.
 
 ## Releasing
 
-    npm version 1.2.0 && git push --follow-tags
+Bump the version in the pull request, then tag `main` once it's merged:
 
-`npm version` bumps `package.json`, commits, and tags in one step. The tag
-triggers `.github/workflows/itch.yml`, which asserts the tag matches
+    npm version 1.2.0 --no-git-tag-version    # on the branch
+    git tag v1.2.0 && git push origin v1.2.0  # on main, after the merge
+
+The tag triggers `.github/workflows/itch.yml`, which asserts the tag matches
 `package.json`, runs the suite, packages the zip, pushes it to the `html`
 channel and cuts a GitHub release.
 
 The workflow needs one secret. Generate a key at
 <https://itch.io/user/settings/api-keys> and add it to the repository as
-`BUTLER_API_KEY`, under Settings → Secrets and variables → Actions.
+`BUTLER_API_KEY`, under Settings → Secrets and variables → Actions. Without it
+the workflow still tests, packages and cuts the GitHub release, but it warns and
+leaves the itch upload to `./tools/itch-deploy.sh 1.2.0` from a machine where
+butler is logged in.
 
 butler updates the playable build and nothing else. Everything below — title,
 description, tags, screenshots — has no API and stays manual.
@@ -171,14 +176,16 @@ makes the tagline's use of the name obviously a reference.
 | File | Use | Size |
 |---|---|---|
 | `cover.png` (repo root) | Cover image, already the size itch wants | 630x500 |
-| `docs/screenshot.png` | Turn 21 against a King, shield stacked, log filled in | 1600x1000 |
-| `docs/guidance.png` | A royal down and the suit-immunity explainer firing | 1600x1000 |
-| `docs/menu.png` | The opening screen | 1600x1000 |
+| `docs/screenshot.png` | Turn 30 against a King, with a card picked that kills it | 1600x1000 |
+| `docs/guidance.png` | The tutorial explaining shields as the first hit lands | 1600x1000 |
+| `docs/menu.png` | The table before the deal | 1600x1000 |
+| `docs/victory.png` | A silver win, with its score sheet | 1600x1000 |
 | `docs/banner.png` | Page banner | 1860x465 |
 
 Upload order matters a little: itch shows them in the order given and the first
-does the most work. `screenshot.png` then `guidance.png` reads best — the first
-shows a game deep in trouble, the second shows the game explaining itself.
+does the most work. `screenshot.png`, `menu.png`, `guidance.png`, `victory.png`
+reads best: a game deep in trouble, the table, the game explaining itself, the
+win.
 
 The screenshots come from `chromium` driven by Playwright against
 `npx vite preview`, with the save in localStorage wound forward to a King fight

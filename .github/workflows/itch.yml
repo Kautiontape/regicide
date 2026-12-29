@@ -53,7 +53,12 @@ jobs:
       - name: Push to itch.io
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-        run: ./tools/itch-deploy.sh "${GITHUB_REF_NAME#v}"
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then
+            echo "::warning title=Not pushed to itch.io::BUTLER_API_KEY is not set. Run ./tools/itch-deploy.sh ${GITHUB_REF_NAME#v} by hand."
+            exit 0
+          fi
+          ./tools/itch-deploy.sh "${GITHUB_REF_NAME#v}"
 
       - name: Create the GitHub release
         env:
